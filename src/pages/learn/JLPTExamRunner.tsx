@@ -16,6 +16,11 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Trophy, Sparkles, Clock, AlertTriangle, Loader2, Play, BookOpen, Headphones, ShieldAlert, CheckCircle2, Mic, Square } from "lucide-react";
 import FormattedText from "@/components/shared/FormattedText";
 import { StudentTextTools } from "@/components/learn/StudentTextTools";
+import {
+  gradeSingleItem,
+  computeExamScore,
+  isSystemConfigQuestion,
+} from "@/lib/examGradingUtils";
 
 const SECTION_TIMERS: Record<string, number> = {
   'vocab': 30 * 60,   // 30 mins
@@ -95,8 +100,10 @@ export default function JLPTExamRunner() {
           return;
         }
 
-        // Group questions
-        const qs = data.questions || [];
+        // Group questions while preserving original index
+        const qs = (data.questions || [])
+          .filter((q: any) => !isSystemConfigQuestion(q))
+          .map((q: any, origIdx: number) => ({ ...q, _origIdx: origIdx }));
         const grouped = {
           vocab: qs.filter((q: any) => q.skill === 'vocabulary' || q.skill === 'kanji' || (!q.skill && !q.audio_url)),
           reading: qs.filter((q: any) => q.skill === 'reading' || q.skill === 'grammar'),
@@ -197,7 +204,15 @@ export default function JLPTExamRunner() {
     setSubmitting(true);
     
     try {
-      const answersArr = exam.questions.map((_: any, i: number) => answers[i] !== undefined ? answers[i] : null);
+      const validExamQuestions = (exam.questions || []).filter((q: any) => !isSystemConfigQuestion(q));
+      const answersArr = validExamQuestions.map((q: any, i: number) => {
+        if (q?.is_passage && Array.isArray(q.sub_questions) && q.sub_questions.length > 0) {
+          return q.sub_questions.map((_: any, sIdx: number) =>
+            answers[`${i}_${sIdx}`] !== undefined ? answers[`${i}_${sIdx}`] : null
+          );
+        }
+        return answers[i] !== undefined ? answers[i] : null;
+      });
       
       // Calculate scores per section
       let vocabCorrect = 0, readingCorrect = 0, listeningCorrect = 0;
@@ -214,14 +229,14 @@ export default function JLPTExamRunner() {
         if (q.type === 'system_config') return;
         
         const processQuestion = (question: any, answerKey: string | number) => {
-          const isCorrect = answers[answerKey] !== undefined && answers[answerKey] === question.correct_index;
-          masteryItems.push({ level: question.jlpt_level || q.jlpt_level || exam.level || 'N4', skill: question.skill || q.skill, correct: isCorrect });
+          const isCorrect = gradeSingleItem(question, answers[answerKey]);
           const pts = question.points !== undefined ? Number(question.points) : 5;
-          if (sections.vocab.some(vq => vq.id === q.id || vq === q)) {
+          masteryItems.push({ level: question.jlpt_level || q.jlpt_level || exam.level || 'N4', skill: question.skill || q.skill, correct: isCorrect });
+          if (sections.vocab.some(vq => vq._origIdx === i || (vq.id && vq.id === q.id) || vq === q)) {
             vocabTotal += pts; if (isCorrect) vocabCorrect += pts;
-          } else if (sections.reading.some(rq => rq.id === q.id || rq === q)) {
+          } else if (sections.reading.some(rq => rq._origIdx === i || (rq.id && rq.id === q.id) || rq === q)) {
             readingTotal += pts; if (isCorrect) readingCorrect += pts;
-          } else if (sections.listening.some(lq => lq.id === q.id || lq === q)) {
+          } else if (sections.listening.some(lq => lq._origIdx === i || (lq.id && lq.id === q.id) || lq === q)) {
             listeningTotal += pts; if (isCorrect) listeningCorrect += pts;
           }
         };
@@ -472,7 +487,7 @@ export default function JLPTExamRunner() {
                 {q.is_passage ? (
                   <div className="grid md:grid-cols-2 divide-y md:divide-y-0 md:divide-x border-t">
                     <div className="p-5 space-y-4 max-h-[80vh] overflow-y-auto custom-scrollbar">
-                      <div className="font-medium text-base leading-relaxed"><FormattedText text={q.text || ''} /></div>
+                      <div className="font-medium text-base leading-relaxed"><FormattedText text={q.passage_text || q.text || q.question_text || ''} /></div>
                       
                       {q.image_url && <img src={q.image_url} alt="Minh họa" className="max-w-full rounded-lg border" />}
                       

@@ -16,7 +16,7 @@ export const getEmbeddableVideoUrl = (rawUrl: string): { embedUrl: string; provi
   const url = rawUrl.trim();
 
   // 1. Google Drive Video
-  if (url.includes('drive.google.com')) {
+  if (url.includes('drive.google.com') || url.includes('docs.google.com/file/d/')) {
     // Extract file ID
     let fileId = '';
     const fileDMatch = url.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
@@ -33,28 +33,28 @@ export const getEmbeddableVideoUrl = (rawUrl: string): { embedUrl: string; provi
     }
   }
 
-  // 2. YouTube Video
-  const ytMatch = url.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/))([\w-]{6,})/);
+  // 2. YouTube Video (watch, embed, shorts, live, youtu.be)
+  const ytMatch = url.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/|live\/|v\/))([\w-]{6,})/);
   if (ytMatch) {
     return {
-      embedUrl: `https://www.youtube.com/embed/${ytMatch[1]}?autoplay=1&rel=0`,
+      embedUrl: `https://www.youtube.com/embed/${ytMatch[1]}?rel=0`,
       provider: 'youtube',
       label: 'YouTube Record Video 🔴'
     };
   }
 
   // 3. Vimeo Video
-  const vimeoMatch = url.match(/vimeo\.com\/(?:video\/)?([0-9]+)/);
+  const vimeoMatch = url.match(/(?:player\.)?vimeo\.com\/(?:video\/)?([0-9]+)/);
   if (vimeoMatch) {
     return {
-      embedUrl: `https://player.vimeo.com/video/${vimeoMatch[1]}?autoplay=1`,
+      embedUrl: `https://player.vimeo.com/video/${vimeoMatch[1]}`,
       provider: 'vimeo',
       label: 'Vimeo Record Video 🎬'
     };
   }
 
-  // 4. Direct MP4 / WebM / MOV file
-  if (/\.(mp4|webm|mov|mkv)($|\?)/i.test(url) || url.startsWith('blob:')) {
+  // 4. Direct MP4 / WebM / MOV / OGG file
+  if (/\.(mp4|webm|mov|mkv|m4v|ogg)($|\?)/i.test(url) || url.startsWith('blob:')) {
     return {
       embedUrl: url,
       provider: 'direct',

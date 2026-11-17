@@ -22,6 +22,7 @@ import { formatWithJST } from "@/lib/dateUtils";
 import { useToast } from "@/hooks/use-toast";
 import MediaUploader from "@/components/shared/MediaUploader";
 import ImageCropModal from "@/components/shared/ImageCropModal";
+import AssignTeacherToClassModal from "@/components/admin/AssignTeacherToClassModal";
 import { Database } from "@/integrations/supabase/types";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -112,6 +113,7 @@ export default function AdminTeachers() {
   const [loading, setLoading] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [scheduleTeacher, setScheduleTeacher] = useState<TeacherWithAccount | null>(null);
+  const [assignClassTeacher, setAssignClassTeacher] = useState<TeacherWithAccount | null>(null);
   const [editingTeacher, setEditingTeacher] = useState<TeacherWithAccount | null>(null);
   const [formData, setFormData] = useState<FormData>(emptyForm);
   const [saving, setSaving] = useState(false);
@@ -604,6 +606,17 @@ export default function AdminTeachers() {
                             <ExternalLink className="w-4 h-4" />
                           </Button>
                         )}
+                        {teacher.user_id && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-8 text-xs font-semibold gap-1 text-purple-600 border-purple-500/30 hover:bg-purple-50"
+                            onClick={() => setAssignClassTeacher(teacher)}
+                            title="Đưa giáo viên vào lớp học"
+                          >
+                            <Users className="w-3.5 h-3.5" /> Phân lớp
+                          </Button>
+                        )}
                         <Button
                           size="sm"
                           variant="outline"
@@ -629,6 +642,14 @@ export default function AdminTeachers() {
         open={!!scheduleTeacher}
         onOpenChange={(o) => !o && setScheduleTeacher(null)}
         teacher={scheduleTeacher}
+      />
+
+      <AssignTeacherToClassModal
+        open={!!assignClassTeacher}
+        onOpenChange={(o) => !o && setAssignClassTeacher(null)}
+        teacherId={assignClassTeacher?.user_id || null}
+        teacherName={assignClassTeacher?.display_name || assignClassTeacher?.account?.full_name || "Giảng viên"}
+        onAssigned={fetchTeachers}
       />
 
       {/* Edit/Create Dialog */}

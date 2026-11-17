@@ -33,6 +33,7 @@ import JoinMeetingButton from '@/components/shared/JoinMeetingButton';
 import FormattedText from '@/components/shared/FormattedText';
 import ClassroomChat from '@/components/classroom/ClassroomChat';
 import StudentSubmissionAnalysisModal, { StudentSubmissionAnalysisData } from '@/components/classroom/StudentSubmissionAnalysisModal';
+import { buildQuestionBreakdown, resolveAttemptScoreDisplay } from '@/lib/examGradingUtils';
 
 interface ClassData {
   id: string;
@@ -161,55 +162,19 @@ const MyClasses = () => {
     const answersObj = Array.isArray(att.answers) ? att.answers : (att as any).answers || {};
     const questions = exam.questions || [];
 
-    let correct = 0;
-    let incorrect = 0;
+    const rawBreakdown = buildQuestionBreakdown(questions, answersObj);
+    const correct = rawBreakdown.filter((item) => item.is_correct).length;
+    const incorrect = rawBreakdown.length - correct;
 
-    const questionBreakdown = questions.map((q: any, i: number) => {
-      const uAnsRaw = Array.isArray(answersObj) ? answersObj[i] : (answersObj[i] ?? answersObj[String(i)] ?? answersObj[q.id]);
-      const type = q.type || 'multiple_choice';
-
-      let user_answer = '(Chưa trả lời)';
-      let correct_answer = 'N/A';
-      let isRight = false;
-
-      if (type === 'multiple_choice' || type === 'true_false') {
-        const options = q.options || [];
-        if (typeof uAnsRaw === 'number' || (typeof uAnsRaw === 'string' && uAnsRaw !== '' && !isNaN(Number(uAnsRaw)))) {
-          const idx = Number(uAnsRaw);
-          user_answer = options[idx] ? `${String.fromCharCode(65 + idx)}. ${options[idx]}` : `Lựa chọn ${String.fromCharCode(65 + idx)}`;
-          isRight = idx === q.correct_index;
-        } else if (typeof uAnsRaw === 'string' && uAnsRaw.trim()) {
-          user_answer = uAnsRaw;
-          const cIdx = typeof q.correct_index === 'number' ? q.correct_index : -1;
-          isRight = cIdx >= 0 ? (String(cIdx) === uAnsRaw || String(options[cIdx]) === uAnsRaw) : false;
-        }
-
-        const cIdx = typeof q.correct_index === 'number' ? q.correct_index : 0;
-        correct_answer = options[cIdx] ? `${String.fromCharCode(65 + cIdx)}. ${options[cIdx]}` : `Đáp án ${String.fromCharCode(65 + cIdx)}`;
-      } else if (type === 'short_answer') {
-        user_answer = uAnsRaw ? String(uAnsRaw) : '(Bỏ trống)';
-        const accepted = (q.accepted_answers || [q.correct_answer || q.answer]).filter(Boolean);
-        correct_answer = accepted.join(' / ');
-        isRight = accepted.some((a: string) => a.trim().toLowerCase() === String(uAnsRaw || '').trim().toLowerCase());
-      } else {
-        user_answer = uAnsRaw ? String(uAnsRaw) : '(Bỏ trống bài làm)';
-        correct_answer = 'Bài viết tự luận (Giáo viên chấm điểm)';
-        isRight = (att.score || 0) > 0;
-      }
-
-      if (isRight) correct++;
-      else incorrect++;
-
-      return {
-        id: q.id || String(i + 1),
-        question_text: q.text || q.question || q.question_text || `Câu hỏi ${i + 1}`,
-        user_answer,
-        correct_answer,
-        is_correct: isRight,
-        explanation: q.explanation || undefined,
-        skill: q.skill || exam.exam_type || 'Bài kiểm tra',
-      };
-    });
+    const questionBreakdown = rawBreakdown.map((item) => ({
+      id: String(item.question_id),
+      question_text: item.question_text,
+      user_answer: item.user_answer,
+      correct_answer: item.correct_answer,
+      is_correct: item.is_correct,
+      explanation: item.explanation || undefined,
+      skill: item.skill || exam.exam_type || 'Bài kiểm tra',
+    }));
 
     let durationStr = '';
     if (att.time_spent_seconds > 0) {
@@ -218,7 +183,8 @@ const MyClasses = () => {
       durationStr = m > 0 ? `${m} phút ${s}s` : `${s}s`;
     }
 
-    const maxScore = att.total || exam.max_score || (questions.length > 0 ? questions.length : 100);
+    const disp = resolveAttemptScoreDisplay(att, exam);
+    const maxScore = disp.total || att.total || exam.max_score || (questions.length > 0 ? questions.length : 100);
 
     setAnalysisModalData({
       id: att.id,
@@ -226,16 +192,16 @@ const MyClasses = () => {
       student_name: user?.user_metadata?.full_name || user?.email || 'Học viên',
       avatar_url: user?.user_metadata?.avatar_url || undefined,
       title: exam.title_vi || 'Bài kiểm tra',
-      submitted_at: att.submitted_at || att.started_at,
+      submitted_at: att.submitted_at || att.started_at || new Date().toISOString(),
+      duration_str: durationStr,
       attempt_number: attemptIndex,
       total_attempts: totalAttempts,
-      duration_str: durationStr,
-      score: att.score || 0,
+      score: disp.score,
       max_score: maxScore,
       passing_score: exam.passing_score || Math.round(maxScore * 0.6),
       correct_count: correct,
       incorrect_count: incorrect,
-      feedback: att.student_comment || undefined,
+      feedback: (att as any).teacher_feedback || att.student_comment || undefined,
       questions: questionBreakdown,
     });
     setAnalysisModalOpen(true);

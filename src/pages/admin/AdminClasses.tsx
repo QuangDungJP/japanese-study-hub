@@ -135,11 +135,14 @@ const AdminClasses = () => {
   const loadAvailableUsers = async (classId: string) => {
     const { data: existing } = await supabase.from('class_students').select('student_id').eq('class_id', classId);
     const exIds = new Set((existing || []).map((e: any) => e.student_id));
-    const { data: roles } = await supabase.from('user_roles').select('user_id').eq('role', 'user');
-    const ids = (roles || []).map((r: any) => r.user_id).filter((id: string) => !exIds.has(id));
-    if (!ids.length) return setAvailableUsers([]);
-    const { data: profs } = await supabase.from('profiles').select('user_id, full_name').in('user_id', ids).limit(200);
-    setAvailableUsers(profs || []);
+    const { data: profs, error } = await supabase
+      .from('profiles')
+      .select('user_id, full_name')
+      .order('full_name', { ascending: true })
+      .limit(500);
+    if (error) return setAvailableUsers([]);
+    const available = (profs || []).filter((p: any) => !exIds.has(p.user_id));
+    setAvailableUsers(available);
   };
 
   const addStudent = async (uid: string) => {
@@ -342,8 +345,10 @@ const AdminClasses = () => {
                 <Input className="pl-8" placeholder="Tìm tên học viên..." value={userSearch} onChange={(e) => setUserSearch(e.target.value)} />
               </div>
               <div className="border rounded max-h-[260px] sm:max-h-[360px] overflow-y-auto">
-                {availableUsers.filter(u => !userSearch || u.full_name?.toLowerCase().includes(userSearch.toLowerCase())).length === 0 ? (
-                  <div className="text-center text-muted-foreground py-6 text-sm">Không có học viên khả dụng</div>
+                {availableUsers.length === 0 ? (
+                  <div className="text-center text-muted-foreground py-6 text-sm">Tất cả học viên đã ở trong lớp này hoặc chưa có học viên khả dụng</div>
+                ) : availableUsers.filter(u => !userSearch || u.full_name?.toLowerCase().includes(userSearch.toLowerCase())).length === 0 ? (
+                  <div className="text-center text-muted-foreground py-6 text-sm">Không tìm thấy học viên nào khớp với "{userSearch}"</div>
                 ) : availableUsers
                   .filter(u => !userSearch || u.full_name?.toLowerCase().includes(userSearch.toLowerCase()))
                   .slice(0, 50)

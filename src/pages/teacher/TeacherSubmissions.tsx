@@ -22,6 +22,12 @@ import StudentSubmissionAnalysisModal, { StudentSubmissionAnalysisData } from '@
 import FormattedText from '@/components/shared/FormattedText';
 import { sendGradingNotification } from '@/lib/emailService';
 import { useNavigate } from 'react-router-dom';
+import {
+  buildQuestionBreakdown,
+  gradeAndSerializeExam,
+  computeExamScore,
+  resolveAttemptScoreDisplay,
+} from '@/lib/examGradingUtils';
 
 export interface Submission {
   id: string;
@@ -111,26 +117,11 @@ function formatDuration(seconds: number | null, startedAt?: string, submittedAt?
 }
 
 // Helper to calculate correct/incorrect counts
-function getQuestionStats(questions: any[] = [], answers: any[] = []) {
-  let correct = 0;
-  let incorrect = 0;
-  const total = questions.length;
-
-  if (Array.isArray(questions) && questions.length > 0) {
-    questions.forEach((q: any, i: number) => {
-      const ans = answers[i];
-      if (ans !== undefined && ans !== null && ans !== '') {
-        const correctAns = q.correct_answer ?? q.answer ?? q.correctAnswer;
-        if (correctAns !== undefined && correctAns !== null) {
-          if (String(ans).trim().toLowerCase() === String(correctAns).trim().toLowerCase()) {
-            correct++;
-          } else {
-            incorrect++;
-          }
-        }
-      }
-    });
-  }
+function getQuestionStats(questions: any[] = [], answers: any = []) {
+  const breakdown = buildQuestionBreakdown(questions, answers);
+  const total = breakdown.length;
+  const correct = breakdown.filter((b) => b.is_correct).length;
+  const incorrect = breakdown.filter((b) => !b.is_correct && !b.is_unanswered).length;
   return { correct, incorrect, total };
 }
 
@@ -199,27 +190,22 @@ const TeacherSubmissions = () => {
     const answersObj = att.answers || {};
     const questions = att.exam?.questions || [];
     
-    let correct = 0;
-    let incorrect = 0;
+    const rawBreakdown = buildQuestionBreakdown(questions, answersObj);
+    const correct = rawBreakdown.filter((item) => item.is_correct).length;
+    const incorrect = rawBreakdown.length - correct;
 
-    const questionBreakdown = questions.map((q: any) => {
-      const uAns = answersObj[q.id] || answersObj[q.question_text] || 'Chưa làm';
-      const cAns = q.correct_answer || q.answer || 'N/A';
-      const isRight = uAns.toString().trim().toLowerCase() === cAns.toString().trim().toLowerCase();
+    const questionBreakdown = rawBreakdown.map((item) => ({
+      id: String(item.question_id),
+      question_text: item.question_text,
+      user_answer: item.user_answer,
+      correct_answer: item.correct_answer,
+      is_correct: item.is_correct,
+      explanation: item.explanation || 'Phân tích đáp án kiểm tra',
+      skill: item.skill || att.exam?.exam_type || 'JLPT Test',
+    }));
 
-      if (isRight) correct++;
-      else incorrect++;
-
-      return {
-        id: q.id,
-        question_text: q.question_text || q.title || 'Câu hỏi kiểm tra',
-        user_answer: uAns.toString(),
-        correct_answer: cAns.toString(),
-        is_correct: isRight,
-        explanation: q.explanation || 'Phân tích đáp án kiểm tra',
-        skill: q.skill || att.exam?.exam_type || 'JLPT Test',
-      };
-    });
+    const disp = resolveAttemptScoreDisplay(att, att.exam);
+    const maxScore = disp.total || att.exam?.max_score || 100;
 
     setAnalysisModalData({
       student_name: att.profile?.full_name || `Học viên #${String(att.student_id).slice(0, 6)}`,
@@ -228,9 +214,9 @@ const TeacherSubmissions = () => {
       submitted_at: att.submitted_at,
       attempt_number: att.attempt_number || 1,
       total_attempts: att.total_attempts_count || 1,
-      score: att.score || 0,
-      max_score: att.exam?.max_score || 100,
-      passing_score: att.exam?.passing_score || 60,
+      score: disp.score,
+      max_score: maxScore,
+      passing_score: att.exam?.passing_score || Math.round(maxScore * 0.6),
       correct_count: correct,
       incorrect_count: incorrect,
       feedback: att.feedback || undefined,
@@ -514,44 +500,17 @@ const TeacherSubmissions = () => {
 
   const handleAutoRegrade = () => {
     if (!selectedExamAttempt || !selectedExamAttempt.exam) return;
-    
-    const questions = selectedExamAttempt.exam.questions;
-    const answers = selectedExamAttempt.answers || [];
-    
-    let rawScore = 0;
-    let totalPts = 0;
-    
-    questions.forEach((q: any, i: number) => {
-      const type = q.type || "multiple_choice";
-      const pts = q.points || 1;
-      totalPts += pts;
-      const ans = answers[i];
-      
-      if (type === "multiple_choice" || type === "true_false") {
-        if (ans !== undefined && ans !== null && Number(ans) === q.correct_index) {
-          rawScore += pts;
-        }
-      } else if (type === "short_answer") {
-        const normalizeText = (txt: string) => txt.replace(/[.,/#!$%^&*;:{}=\-_`~()]/g, "").replace(/\s{2,}/g, " ").trim().toLowerCase();
-        const accepted = (q.accepted_answers || []).map(normalizeText).filter(Boolean);
-        if (q.correct_answer) accepted.push(normalizeText(q.correct_answer));
-        if (q.answer) accepted.push(normalizeText(q.answer));
-        if (typeof ans === "string" && ans.trim() && accepted.includes(normalizeText(ans))) {
-          rawScore += pts;
-        }
-      }
-    });
 
-    const maxScore = selectedExamAttempt.exam.max_score || 100;
-    let finalScore = 0;
-    if (totalPts > 0) {
-      if (maxScore === 10) finalScore = parseFloat(((rawScore / totalPts) * 10).toFixed(1));
-      else if (maxScore === 100) finalScore = Math.round((rawScore / totalPts) * 100);
-      else finalScore = Math.round((rawScore / totalPts) * maxScore);
-    }
-    
-    setExamScore(finalScore.toString());
-    toast({ title: 'Đã tính toán lại điểm', description: `Điểm tự động mới: ${finalScore}/${maxScore}. Hãy bấm "Lưu điểm" để cập nhật.` });
+    const questions = selectedExamAttempt.exam.questions || [];
+    const answers = selectedExamAttempt.answers || [];
+    const graded = gradeAndSerializeExam(questions, answers);
+    const calc = computeExamScore(graded.earnedPoints, graded.totalPoints, selectedExamAttempt.exam);
+
+    setExamScore(calc.score.toString());
+    toast({
+      title: 'Đã tính toán lại điểm',
+      description: `Điểm tự động mới: ${calc.score}/${calc.total} (${graded.correctCount}/${graded.totalQuestions} câu đúng). Hãy bấm "Lưu điểm" để cập nhật.`,
+    });
   };
 
   const handleGradeExamAttempt = async () => {

@@ -47,6 +47,40 @@ export const getEmbeddableSlideUrl = (rawUrl: string): string => {
     return url.replace(/\/edit.*$/, '/embed').replace(/\/pub.*$/, '/embed');
   }
 
+  // Google Docs
+  if (url.includes('docs.google.com/document')) {
+    if (url.includes('/preview')) return url;
+    return url.replace(/\/edit.*$/, '/preview').replace(/\/pub.*$/, '/preview');
+  }
+
+  // Google Sheets
+  if (url.includes('docs.google.com/spreadsheets')) {
+    if (url.includes('/preview')) return url;
+    return url.replace(/\/edit.*$/, '/preview');
+  }
+
+  // Google Drive File (PDF, Video, Slide, Doc)
+  if (url.includes('drive.google.com') || url.includes('docs.google.com/file/d/')) {
+    const fileDMatch = url.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
+    const idParamMatch = url.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+    const fileId = fileDMatch?.[1] || idParamMatch?.[1] || '';
+    if (fileId) {
+      return `https://drive.google.com/file/d/${fileId}/preview`;
+    }
+  }
+
+  // YouTube
+  const ytMatch = url.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/|live\/|v\/))([\w-]{6,})/);
+  if (ytMatch) {
+    return `https://www.youtube.com/embed/${ytMatch[1]}?rel=0`;
+  }
+
+  // Vimeo
+  const vimeoMatch = url.match(/(?:player\.)?vimeo\.com\/(?:video\/)?([0-9]+)/);
+  if (vimeoMatch) {
+    return `https://player.vimeo.com/video/${vimeoMatch[1]}`;
+  }
+
   // Canva
   if (url.includes('canva.com/design')) {
     if (url.includes('?embed') || url.includes('&embed')) return url;
@@ -54,8 +88,8 @@ export const getEmbeddableSlideUrl = (rawUrl: string): string => {
     return `${cleanUrl}?embed`;
   }
 
-  // PowerPoint or Office Online files (.pptx, .ppt)
-  if (url.toLowerCase().endsWith('.pptx') || url.toLowerCase().endsWith('.ppt')) {
+  // PowerPoint or Office Online files (.pptx, .ppt, .docx, .xlsx)
+  if (/\.(pptx?|docx?|xlsx?)($|\?)/i.test(url)) {
     return `https://view.officeapps.live.com/op/embed.aspx?src=${encodeURIComponent(url)}`;
   }
 
@@ -93,8 +127,8 @@ export const InlineLessonPresentation = ({ lesson, slideUrl: propSlideUrl, title
   };
 
   const targetUrl = propSlideUrl || (lesson as any)?.document_url || lesson?.slide_url || 
-    (lesson?.content_html?.match(/(https?:[^\s<"']+\.(?:pdf|pptx|ppt)[^\s<"']*)/i)?.[1]) ||
-    (lesson?.content_html?.match(/(https?:\/\/(?:docs\.google\.com|canva\.com)[^\s<"']+)/i)?.[1]);
+    (lesson?.content_html?.match(/(https?:[^\s<"']+\.(?:pdf|pptx?|docx?|xlsx?)[^\s<"']*)/i)?.[1]) ||
+    (lesson?.content_html?.match(/(https?:\/\/(?:docs\.google\.com|drive\.google\.com|canva\.com)[^\s<"']+)/i)?.[1]);
 
   const displayTitle = propTitle || lesson?.title_vi || lesson?.title || 'Slide Trình Chiếu';
   const embeddableUrl = targetUrl ? getEmbeddableSlideUrl(targetUrl) : '';

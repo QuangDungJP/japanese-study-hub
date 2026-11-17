@@ -49,6 +49,7 @@ const nextAvailableDate = (
 export const shiftSessionsToNextAvailableDay = (
   sessions: SessionData[],
   occupiedDates: string[] = [],
+  allWeekdays?: number[],
 ): { id: string; newDate: string }[] => {
   if (!sessions || sessions.length === 0) return [];
 
@@ -63,8 +64,12 @@ export const shiftSessionsToNextAvailableDay = (
 
   if (toShift.length === 0) return [];
 
-  // Detect weekday pattern from the sessions being shifted (non-makeup)
-  const weekdays = new Set<number>(toShift.map(s => parseLocalDate(s.session_date).getDay()));
+  // Detect weekday pattern from all class sessions if provided, otherwise from the sessions being shifted
+  const weekdays = new Set<number>(
+    allWeekdays && allWeekdays.length > 0
+      ? allWeekdays
+      : toShift.map(s => parseLocalDate(s.session_date).getDay()),
+  );
 
   // Build occupied set: starts with externally occupied dates
   // We will add newly assigned dates as we go to prevent intra-shift collisions

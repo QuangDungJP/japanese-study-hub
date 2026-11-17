@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { adjustUserXpAndStreak } from '@/lib/xpStreakService';
+import { buildQuestionBreakdown, resolveAttemptScoreDisplay } from '@/lib/examGradingUtils';
 import { 
   getClassEmailSettings, 
   saveClassEmailSettings, 
@@ -120,6 +121,7 @@ interface Course {
 interface AvailableUser {
   user_id: string;
   full_name: string | null;
+  avatar_url?: string | null;
 }
 
 interface TeacherDisplay {
@@ -421,55 +423,22 @@ const TeacherClasses = () => {
       const answersObj = sub.answers || sub.raw_attempt?.answers || {};
       const questions = sub.questions || sub.raw_attempt?.exam?.questions || [];
 
-      let correct = 0;
-      let incorrect = 0;
+      const rawBreakdown = buildQuestionBreakdown(questions, answersObj);
+      const correct = rawBreakdown.filter((item) => item.is_correct).length;
+      const incorrect = rawBreakdown.length - correct;
 
-      const questionBreakdown = questions.map((q: any, i: number) => {
-        const uAnsRaw = answersObj[i] ?? answersObj[String(i)] ?? answersObj[q.id] ?? answersObj[q.question_text] ?? answersObj[q.question];
-        const type = q.type || 'multiple_choice';
+      const questionBreakdown = rawBreakdown.map((item) => ({
+        id: String(item.question_id),
+        question_text: item.question_text,
+        user_answer: item.user_answer,
+        correct_answer: item.correct_answer,
+        is_correct: item.is_correct,
+        explanation: item.explanation || undefined,
+        skill: item.skill || 'Quiz / Bài thi',
+      }));
 
-        let user_answer = '(Chưa trả lời)';
-        let correct_answer = 'N/A';
-        let isRight = false;
-
-        if (type === 'multiple_choice' || type === 'true_false') {
-          const options = q.options || [];
-          if (typeof uAnsRaw === 'number' || (typeof uAnsRaw === 'string' && uAnsRaw !== '' && !isNaN(Number(uAnsRaw)))) {
-            const idx = Number(uAnsRaw);
-            user_answer = options[idx] ? `${String.fromCharCode(65 + idx)}. ${options[idx]}` : `Lựa chọn ${String.fromCharCode(65 + idx)}`;
-            isRight = idx === q.correct_index;
-          } else if (typeof uAnsRaw === 'string' && uAnsRaw.trim()) {
-            user_answer = uAnsRaw;
-            const cIdx = typeof q.correct_index === 'number' ? q.correct_index : -1;
-            isRight = cIdx >= 0 ? (String(cIdx) === uAnsRaw || String(options[cIdx]) === uAnsRaw) : false;
-          }
-
-          const cIdx = typeof q.correct_index === 'number' ? q.correct_index : 0;
-          correct_answer = options[cIdx] ? `${String.fromCharCode(65 + cIdx)}. ${options[cIdx]}` : `Đáp án ${String.fromCharCode(65 + cIdx)}`;
-        } else if (type === 'short_answer') {
-          user_answer = uAnsRaw ? String(uAnsRaw) : '(Bỏ trống)';
-          const accepted = (q.accepted_answers || [q.correct_answer || q.answer]).filter(Boolean);
-          correct_answer = accepted.join(' / ');
-          isRight = accepted.some((a: string) => a.trim().toLowerCase() === String(uAnsRaw || '').trim().toLowerCase());
-        } else {
-          user_answer = uAnsRaw ? String(uAnsRaw) : '(Bỏ trống bài làm)';
-          correct_answer = 'Bài viết tự luận (Giáo viên chấm điểm)';
-          isRight = (sub.score || 0) > 0;
-        }
-
-        if (isRight) correct++;
-        else incorrect++;
-
-        return {
-          id: q.id || String(i + 1),
-          question_text: q.text || q.question || q.question_text || `Câu hỏi ${i + 1}`,
-          user_answer,
-          correct_answer,
-          is_correct: isRight,
-          explanation: q.explanation || undefined,
-          skill: q.skill || 'Quiz / Bài thi',
-        };
-      });
+      const disp = resolveAttemptScoreDisplay(sub.raw_attempt || sub, sub.raw_attempt?.exam || { max_score: sub.max_score || 100 });
+      const maxScore = disp.total || sub.max_score || 100;
 
       setAnalysisModalData({
         id: sub.id,
@@ -479,9 +448,9 @@ const TeacherClasses = () => {
         title: sub.exercise?.title_vi || 'Bài thi trắc nghiệm',
         submitted_at: sub.submitted_at,
         duration_str: sub.duration_str,
-        score: sub.score || 0,
-        max_score: sub.max_score || (questions.length > 0 ? questions.length : 100),
-        passing_score: sub.passing_score,
+        score: disp.score,
+        max_score: maxScore,
+        passing_score: sub.passing_score || Math.round(maxScore * 0.6),
         correct_count: correct,
         incorrect_count: incorrect,
         feedback: sub.feedback || undefined,
@@ -647,24 +616,19 @@ const TeacherClasses = () => {
 
       const existingIds = existingStudents?.map(s => s.student_id) || [];
 
-      const { data: userRoles } = await supabase
-        .from('user_roles')
-        .select('user_id')
-        .eq('role', 'user');
+      const { data: profiles, error } = await supabase
+        .from('profiles')
+        .select('user_id, full_name, avatar_url')
+        .order('full_name', { ascending: true })
+        .limit(500);
 
-      const userIds = userRoles?.map(r => r.user_id).filter(id => !existingIds.includes(id)) || [];
-
-      if (userIds.length === 0) {
+      if (error) {
         setAvailableUsers([]);
         return;
       }
 
-      const { data: profiles } = await supabase
-        .from('profiles')
-        .select('user_id, full_name')
-        .in('user_id', userIds);
-
-      setAvailableUsers(profiles || []);
+      const available = (profiles || []).filter((p: any) => !existingIds.includes(p.user_id));
+      setAvailableUsers(available);
     } catch (error) {
       console.error('Error fetching available users:', error);
     }
@@ -3703,17 +3667,30 @@ const TeacherClasses = () => {
                 .filter(u => !searchUserTerm || u.full_name?.toLowerCase().includes(searchUserTerm.toLowerCase()))
                 .map(u => (
                   <div key={u.user_id} className="flex items-center justify-between p-2.5 rounded-lg hover:bg-muted/50 transition-colors">
-                    <div>
-                      <p className="font-semibold text-sm">{u.full_name || 'Học viên'}</p>
-                      <p className="text-xs text-muted-foreground">{u.user_id.slice(0, 8)}...</p>
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <Avatar className="w-8 h-8 shrink-0">
+                        <AvatarImage src={u.avatar_url || undefined} />
+                        <AvatarFallback className="text-xs font-bold bg-primary/10 text-primary">
+                          {(u.full_name || 'HV').slice(0, 2).toUpperCase()}
+                        </AvatarFallback>
+                      </Avatar>
+                      <div className="min-w-0">
+                        <p className="font-semibold text-sm truncate">{u.full_name || 'Học viên'}</p>
+                        <p className="text-xs text-muted-foreground font-mono truncate">{u.user_id.slice(0, 8)}...</p>
+                      </div>
                     </div>
-                    <Button size="sm" onClick={() => handleAddStudent(u.user_id)}>
-                      Thêm vào lớp
+                    <Button size="sm" onClick={() => handleAddStudent(u.user_id)} className="shrink-0 ml-2">
+                      + Thêm vào lớp
                     </Button>
                   </div>
                 ))}
               {availableUsers.length === 0 && (
                 <p className="text-center py-6 text-xs text-muted-foreground">Tất cả học viên khả dụng đã ở trong lớp này.</p>
+              )}
+              {availableUsers.length > 0 && availableUsers.filter(u => !searchUserTerm || u.full_name?.toLowerCase().includes(searchUserTerm.toLowerCase())).length === 0 && (
+                <p className="text-center py-6 text-xs text-muted-foreground">
+                  Không tìm thấy học viên nào khớp với từ khóa "{searchUserTerm}".
+                </p>
               )}
             </div>
           </div>

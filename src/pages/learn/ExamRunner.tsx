@@ -20,6 +20,21 @@ import { Label } from "@/components/ui/label";
 import BackgroundMusicPlayer from "@/components/shared/BackgroundMusicPlayer";
 import FormattedText from "@/components/shared/FormattedText";
 import { StudentTextTools } from "@/components/learn/StudentTextTools";
+import {
+  countTotalGradableQuestions,
+  countAnsweredGradableQuestions,
+  gradeAndSerializeExam,
+  deserializeSavedAnswers,
+  extractRegularAnswer,
+  extractSubQuestionAnswer,
+  gradeSingleItem,
+  isAnswerProvided,
+  resolveCorrectOptionIndex,
+  getAcceptedShortAnswers,
+  computeExamScore,
+  resolveAttemptScoreDisplay,
+  isSystemConfigQuestion,
+} from "@/lib/examGradingUtils";
 
 type QuestionType = "multiple_choice" | "true_false" | "short_answer" | "essay" | "speaking" | "roleplay";
 type TimerMode = "countdown" | "stopwatch" | "none";
@@ -146,18 +161,8 @@ const normalizeText = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ")
 
 // Apply score scaling + rounding based on exam settings
 function computeDisplayScore(rawScore: number, totalPts: number, exam: Exam): { display: number; outOf: number } {
-  const mode = exam.score_mode || 'raw';
-  const maxScore = exam.max_score || totalPts;
-  if (mode === 'scaled' && totalPts > 0) {
-    const scaled = (rawScore / totalPts) * maxScore;
-    const rounding = exam.score_rounding || 'round';
-    const rounded = rounding === 'round' ? Math.round(scaled)
-      : rounding === 'floor' ? Math.floor(scaled)
-      : rounding === 'ceil' ? Math.ceil(scaled)
-      : scaled;
-    return { display: rounded, outOf: maxScore };
-  }
-  return { display: rawScore, outOf: totalPts };
+  const calc = computeExamScore(rawScore, totalPts, exam);
+  return { display: calc.score, outOf: calc.total };
 }
 
 const fmt = (s: number) => {
@@ -171,19 +176,7 @@ const AUTO_SAVE_INTERVAL = 15_000;
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
 function gradeQuestion(q: Question, answer: number | string | undefined | null): boolean {
-  if (answer === undefined || answer === null || answer === "") return false;
-  const type = qType(q);
-  if (type === "multiple_choice" || type === "true_false") {
-    const val = typeof answer === "number" ? answer : (typeof answer === "string" && !isNaN(Number(answer)) ? Number(answer) : null);
-    return val !== null && val === q.correct_index;
-  }
-  if (type === "short_answer") {
-    const accepted = (q.accepted_answers || []).map(normalizeText).filter(Boolean);
-    if (q.correct_answer) accepted.push(normalizeText(q.correct_answer));
-    if (q.answer) accepted.push(normalizeText(q.answer));
-    return typeof answer === "string" && !!answer.trim() && accepted.includes(normalizeText(answer));
-  }
-  return false; // essay — manual
+  return gradeSingleItem(q, answer);
 }
 
 // ── Main Component ─────────────────────────────────────────────────────────────
@@ -256,26 +249,33 @@ const ExamRunner = () => {
     if (runMode === "retry_wrong" || runMode === "retry_all") {
       return retryQuestions.map((q, idx) => ({
         ...q,
+        text: (q as any).question_text || q.text || "",
         origIdx: (q as any).origIdx ?? idx,
         qKey: q.id || `q_${(q as any).origIdx ?? idx}`
       }));
     }
-    const list = exam.questions.map((q, origIdx) => {
+    const list = exam.questions
+      .filter((q: any) => !isSystemConfigQuestion(q))
+      .map((q, origIdx) => {
       let optionsList = Array.isArray(q.options) ? [...q.options] : [];
-      let correctIdx = q.correct_index;
+      let correctIdx = q.correct_index ?? 0;
+      let originalOptionMap: number[] | undefined = undefined;
 
       // Chỉ đảo vị trí đáp án ngẫu nhiên trong từng câu nếu Admin/Giảng viên bật shuffle_options rõ ràng
-      if ((exam as any).shuffle_options) {
-        const indexedOptions = optionsList.map((opt, i) => ({ opt, isCorrect: i === correctIdx }));
+      if ((exam as any).shuffle_options && optionsList.length > 0 && !q.is_passage) {
+        const indexedOptions = optionsList.map((opt, i) => ({ opt, origOptIdx: i, isCorrect: i === correctIdx }));
         indexedOptions.sort(() => Math.random() - 0.5);
         optionsList = indexedOptions.map(item => item.opt);
+        originalOptionMap = indexedOptions.map(item => item.origOptIdx);
         correctIdx = Math.max(0, indexedOptions.findIndex(item => item.isCorrect));
       }
 
       return {
         ...q,
+        text: (q as any).question_text || q.text || "",
         options: optionsList,
         correct_index: correctIdx,
+        original_option_map: originalOptionMap,
         origIdx,
         qKey: q.id || `q_${origIdx}`
       };
@@ -498,10 +498,11 @@ const ExamRunner = () => {
     if (!aid || submittedRef.current || !navigator.onLine) return;
     setSaving(true);
     try {
-      const answersArr = exam?.questions.map((_, origI) => {
-        const a = answersRef.current[origI];
-        return a !== undefined ? a : null;
-      }) || [];
+      const { answersArr } = gradeAndSerializeExam(
+        exam?.questions || [],
+        answersRef.current,
+        orderedQuestions
+      );
       const timeSpent = startedAtRef.current ? Math.floor((Date.now() - startedAtRef.current) / 1000) : 0;
       await supabase.from("exam_attempts").update({
         answers: answersArr, time_spent_seconds: timeSpent,
@@ -515,7 +516,7 @@ const ExamRunner = () => {
       setLastSaved(new Date());
     } catch { /* silent */ }
     finally { setSaving(false); }
-  }, [orderedQuestions]);
+  }, [exam, orderedQuestions]);
 
   useEffect(() => {
     if (!attemptId || result || locked || runMode !== "exam") return;
@@ -565,6 +566,24 @@ const ExamRunner = () => {
         const submitted = (attempts || []).filter((a: any) => a.status !== "in_progress");
         const isUnlimited = !ex.max_attempts || ex.max_attempts <= 0;
         if (!isUnlimited && submitted.length >= (ex.max_attempts || 1)) {
+          const { data: latestSub } = await supabase
+            .from("exam_attempts")
+            .select("*")
+            .eq("id", submitted[0].id)
+            .maybeSingle();
+          if (latestSub) {
+            const disp = resolveAttemptScoreDisplay(latestSub, ex);
+            setExam(ex);
+            setAttemptId(latestSub.id);
+            setResult({
+              score: disp.score,
+              total: disp.total,
+              status: latestSub.status,
+              submittedAnswers: latestSub.answers || [],
+            });
+            setLoading(false);
+            return;
+          }
           setLocked("Bạn đã dùng hết số lượt làm bài."); setExam(ex); setLoading(false); return;
         }
 
@@ -576,10 +595,7 @@ const ExamRunner = () => {
           const { data: full } = await supabase.from("exam_attempts").select("*").eq("id", aid).maybeSingle();
           if (full?.started_at) start = new Date(full.started_at).getTime();
           if (full?.answers) {
-            const map: Record<number, number | string> = {};
-            const answersData = Array.isArray(full.answers) ? full.answers : Object.values(full.answers || {});
-            answersData.forEach((v, i) => { if (v !== null && v !== undefined) map[i] = v; });
-            setAnswers(map);
+            setAnswers(deserializeSavedAnswers(full.answers, ex.questions || []));
           }
           if (full?.student_comment) setComment(full.student_comment);
           if (full?.video_url) setVideoUrl(full.video_url);
@@ -631,34 +647,14 @@ const ExamRunner = () => {
     submittedRef.current = true;
     setSubmitting(true);
 
-    const totalPts = orderedQuestions.reduce((s, q) => s + (q.points || 1), 0);
-    let score = 0;
-
-    const answersArr: (number | string | null)[] = exam.questions.map((q, origIdx) => {
-      // Find the question in orderedQuestions to get its points, type, and check correctness
-      const shuffledQ = orderedQuestions.find(oq => oq.origIdx === origIdx) || q;
-      const qKey = shuffledQ.qKey || shuffledQ.id || `q_${origIdx}`;
-      const a = answers[qKey] ?? answers[origIdx];
-      const pts = shuffledQ.points || 1;
-      const type = qType(shuffledQ);
-
-      if (type === "multiple_choice" || type === "true_false") {
-        const val = typeof a === "number" ? a : (typeof a === "string" && a !== "" && !isNaN(Number(a)) ? Number(a) : null);
-        if (val !== null && val === shuffledQ.correct_index) score += pts;
-        
-        // Map back to original option index for DB storage (so TeacherSubmissions sees the right answer)
-        const originalVal = (val !== null && (shuffledQ as any).original_option_map) ? (shuffledQ as any).original_option_map[val] : val;
-        return originalVal;
-      }
-      if (type === "short_answer") {
-        const accepted = (shuffledQ.accepted_answers || []).map(normalizeText).filter(Boolean);
-        if (shuffledQ.correct_answer) accepted.push(normalizeText(shuffledQ.correct_answer));
-        if (shuffledQ.answer) accepted.push(normalizeText(shuffledQ.answer));
-        if (typeof a === "string" && a.trim() && accepted.includes(normalizeText(a))) score += pts;
-        return typeof a === "string" ? a : null;
-      }
-      return typeof a === "string" ? a : null;
-    });
+    const graded = gradeAndSerializeExam(
+      exam.questions || [],
+      answers,
+      orderedQuestions
+    );
+    const score = graded.earnedPoints;
+    const totalPts = graded.totalPoints;
+    const answersArr: any[] = graded.answersArr;
 
     const timeSpent = startedAt ? Math.floor((Date.now() - startedAt) / 1000) : 0;
     const status = auto ? "auto_submitted" : "submitted";
@@ -721,10 +717,16 @@ const ExamRunner = () => {
   // ── Retry handlers ──────────────────────────────────────────────────────────
   const startRetryWrong = () => {
     if (!exam || !result) return;
-    const originalQuestions = exam.questions || [];
+    const originalQuestions = (exam.questions || []).filter((q: any) => !isSystemConfigQuestion(q));
     const wrong = originalQuestions.filter((q, origIdx) => {
-      const a = result.submittedAnswers[origIdx];
-      return !gradeQuestion(q, a);
+      if (q.is_passage && Array.isArray(q.sub_questions) && q.sub_questions.length > 0) {
+        return q.sub_questions.some((sq: any, sIdx: number) => {
+          const sa = extractSubQuestionAnswer(result.submittedAnswers, origIdx, q, sIdx, sq);
+          return !gradeSingleItem(sq, sa);
+        });
+      }
+      const a = extractRegularAnswer(result.submittedAnswers, origIdx, q);
+      return !gradeSingleItem(q, a);
     });
     if (wrong.length === 0) { toast({ title: "Bạn đã trả lời đúng tất cả câu!" }); return; }
     setRetryQuestions(wrong);
@@ -734,7 +736,7 @@ const ExamRunner = () => {
 
   const startRetryAll = () => {
     if (!exam) return;
-    setRetryQuestions([...exam.questions]);
+    setRetryQuestions((exam.questions || []).filter((q: any) => !isSystemConfigQuestion(q)));
     setAnswers({});
     setRunMode("retry_all");
   };
@@ -908,11 +910,35 @@ const ExamRunner = () => {
         </Card>
 
         {/* Per-question review */}
-        {exam.show_answers_after && qs.map((q, i) => {
-          const studentAns = result.submittedAnswers[i];
+        {exam.show_answers_after && qs.filter((q: any) => !isSystemConfigQuestion(q)).map((rawDisplayQ: any, i: number) => {
+          const origIdx = rawDisplayQ.origIdx ?? i;
+          const q = (exam.questions && exam.questions[origIdx]) ? exam.questions[origIdx] : rawDisplayQ;
+          const isPassage = !!(q.is_passage && Array.isArray(q.sub_questions) && q.sub_questions.length > 0);
+          const studentAns = extractRegularAnswer(result.submittedAnswers, origIdx, q);
           const type = qType(q);
-          const isCorrect = gradeQuestion(q, studentAns);
-          const isEssay = type === "essay";
+          const isEssay = type === "essay" && !isPassage;
+
+          const passageSubResults = isPassage
+            ? q.sub_questions.map((sq: any, sIdx: number) => {
+                const sAns = extractSubQuestionAnswer(result.submittedAnswers, origIdx, q, sIdx, sq);
+                const sCorrect = gradeSingleItem(sq, sAns);
+                return { sq, sIdx, sAns, sCorrect, pts: Number(sq.points ?? 2) };
+              })
+            : [];
+
+          const isCorrect = isPassage
+            ? passageSubResults.every((r: any) => r.sCorrect)
+            : gradeSingleItem(q, studentAns);
+
+          const earnedPassagePts = isPassage
+            ? passageSubResults.reduce((acc: number, r: any) => acc + (r.sCorrect ? r.pts : 0), 0)
+            : 0;
+          const totalPassagePts = isPassage
+            ? passageSubResults.reduce((acc: number, r: any) => acc + r.pts, 0)
+            : 0;
+
+          const qCorrectIdx = resolveCorrectOptionIndex(q);
+          const acceptedShorts = getAcceptedShortAnswers(q);
 
           return (
             <Card key={i} className={`border-2 ${isEssay ? "border-muted" : isCorrect ? "border-green-500/60" : "border-red-400/60"}`}>
@@ -921,16 +947,22 @@ const ExamRunner = () => {
                   <span className={`inline-flex w-7 h-7 rounded-full items-center justify-center text-sm shrink-0 font-bold ${isEssay ? "bg-muted text-muted-foreground" : isCorrect ? "bg-green-500 text-white" : "bg-red-500 text-white"}`}>
                     {isEssay ? i + 1 : isCorrect ? <CheckCircle2 className="w-4 h-4" /> : <XCircle className="w-4 h-4" />}
                   </span>
-                  <span className="flex-1"><FormattedText text={q.text} /></span>
+                  <span className="flex-1"><FormattedText text={q.question_text || q.text || q.passage_text || ""} /></span>
                   <Badge variant="outline" className={`shrink-0 text-xs ${isEssay ? "" : isCorrect ? "border-green-500 text-green-600" : "border-red-400 text-red-500"}`}>
-                    {isEssay ? "Tự luận" : isCorrect ? `+${q.points || 1} điểm` : "Sai"}
+                    {isEssay
+                      ? "Tự luận"
+                      : isPassage
+                      ? `${earnedPassagePts}/${totalPassagePts} điểm`
+                      : isCorrect
+                      ? `+${q.points || 1} điểm`
+                      : "Sai"}
                   </Badge>
                 </CardTitle>
               </CardHeader>
-              <CardContent className="space-y-2">
-                {(type === "multiple_choice" || type === "true_false") && q.options.map((opt, oi) => {
-                  const isSelected = studentAns === oi;
-                  const isRight = oi === q.correct_index;
+              <CardContent className="space-y-3">
+                {!isPassage && (type === "multiple_choice" || type === "true_false") && (q.options || []).map((opt: string, oi: number) => {
+                  const isSelected = studentAns !== null && studentAns !== undefined && studentAns !== "" && Number(studentAns) === oi;
+                  const isRight = oi === qCorrectIdx;
                   return (
                     <div key={oi} className={`p-3 rounded-lg border-2 flex items-center gap-3 ${isRight ? "border-green-500 bg-green-50 dark:bg-green-950/20" : isSelected && !isRight ? "border-red-400 bg-red-50 dark:bg-red-950/20" : "border-border opacity-60"}`}>
                       <span className={`w-7 h-7 rounded-full border-2 flex items-center justify-center text-sm font-semibold shrink-0 ${isRight ? "border-green-500 bg-green-500 text-white" : isSelected ? "border-red-400 bg-red-400 text-white" : "border-muted-foreground/40"}`}>
@@ -943,7 +975,48 @@ const ExamRunner = () => {
                   );
                 })}
 
-                {type === "short_answer" && (
+                {isPassage && (
+                  <div className="space-y-4 pt-2 border-t">
+                    {passageSubResults.map(({ sq, sIdx, sAns, sCorrect, pts }: any) => {
+                      const sqText = sq.question_text || sq.text || `Câu nhỏ ${sIdx + 1}`;
+                      const sqCorrectIdx = resolveCorrectOptionIndex(sq);
+                      return (
+                        <div key={sIdx} className={`p-4 rounded-xl border-2 space-y-2.5 ${sCorrect ? "border-green-500/40 bg-green-50/10" : "border-red-400/40 bg-red-50/10"}`}>
+                          <div className="flex items-center justify-between gap-2 text-sm font-semibold">
+                            <span>Câu {i + 1}.{sIdx + 1}: <FormattedText text={sqText} /></span>
+                            <Badge variant="outline" className={sCorrect ? "border-green-500 text-green-600" : "border-red-400 text-red-500"}>
+                              {sCorrect ? `+${pts} điểm` : !isAnswerProvided(sAns) ? "Chưa trả lời" : "Sai"}
+                            </Badge>
+                          </div>
+                          <div className="space-y-1.5">
+                            {(sq.options || []).map((opt: string, oi: number) => {
+                              const isSelected = isAnswerProvided(sAns) && Number(sAns) === oi;
+                              const isRight = oi === sqCorrectIdx;
+                              return (
+                                <div key={oi} className={`p-2.5 rounded-lg border-2 flex items-center gap-2.5 ${isRight ? "border-green-500 bg-green-50 dark:bg-green-950/20" : isSelected && !isRight ? "border-red-400 bg-red-50 dark:bg-red-950/20" : "border-border opacity-60"}`}>
+                                  <span className={`w-6 h-6 rounded-full border-2 flex items-center justify-center text-xs font-semibold shrink-0 ${isRight ? "border-green-500 bg-green-500 text-white" : isSelected ? "border-red-400 bg-red-400 text-white" : "border-muted-foreground/40"}`}>
+                                    {isRight ? <CheckCircle2 className="w-3.5 h-3.5" /> : isSelected ? <XCircle className="w-3.5 h-3.5" /> : String.fromCharCode(65 + oi)}
+                                  </span>
+                                  <FormattedText className={isRight ? "font-semibold text-green-700 dark:text-green-400" : isSelected ? "text-red-600 line-through" : ""} text={opt} />
+                                  {isRight && <Badge className="ml-auto bg-green-500 text-white text-xs">Đáp án đúng</Badge>}
+                                  {isSelected && !isRight && <Badge className="ml-auto bg-red-400 text-white text-xs">Bạn chọn</Badge>}
+                                </div>
+                              );
+                            })}
+                          </div>
+                          {sq.explanation && (
+                            <div className="flex gap-2 p-2.5 rounded-lg bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-800">
+                              <Eye className="w-4 h-4 text-blue-500 shrink-0 mt-0.5" />
+                              <p className="text-xs text-blue-700 dark:text-blue-300 whitespace-pre-wrap">{sq.explanation}</p>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {!isPassage && type === "short_answer" && (
                   <div className="space-y-2">
                     <div className={`p-3 rounded-lg border-2 ${isCorrect ? "border-green-500 bg-green-50 dark:bg-green-950/20" : "border-red-400 bg-red-50 dark:bg-red-950/20"}`}>
                       <p className="text-xs text-muted-foreground mb-1">Câu trả lời của bạn:</p>
@@ -951,16 +1024,16 @@ const ExamRunner = () => {
                         {studentAns ? String(studentAns) : "(Không trả lời)"}
                       </p>
                     </div>
-                    {!isCorrect && q.accepted_answers && q.accepted_answers.length > 0 && (
+                    {!isCorrect && acceptedShorts.length > 0 && (
                       <div className="p-3 rounded-lg border-2 border-green-500 bg-green-50 dark:bg-green-950/20">
                         <p className="text-xs text-muted-foreground mb-1">Đáp án đúng:</p>
-                        <p className="font-medium text-green-700 dark:text-green-400">{q.accepted_answers.filter(Boolean).join(" / ")}</p>
+                        <p className="font-medium text-green-700 dark:text-green-400">{acceptedShorts.join(" / ")}</p>
                       </div>
                     )}
                   </div>
                 )}
 
-                {type === "essay" && (
+                {!isPassage && type === "essay" && (
                   <div className="p-3 rounded-lg border bg-muted/30">
                     <p className="text-xs text-muted-foreground mb-1">Bài làm của bạn:</p>
                     <p className="text-sm whitespace-pre-wrap">{studentAns ? String(studentAns) : "(Không trả lời)"}</p>
@@ -1001,13 +1074,14 @@ const ExamRunner = () => {
     const passing = exam.passing_score || 0;
     const passed = result.score >= passing;
     const hasEssay = orderedQuestions.some(q => qType(q) === "essay");
-    const autoGradedQs = orderedQuestions.filter(q => isAutoGraded(q));
-    const correctCount = autoGradedQs.reduce((n, q, _i) => {
-      const origIdx = orderedQuestions.indexOf(q);
-      return n + (gradeQuestion(q, result.submittedAnswers[origIdx]) ? 1 : 0);
-    }, 0);
-    const wrongCount = autoGradedQs.length - correctCount;
-    const essayCount = orderedQuestions.length - autoGradedQs.length;
+    const gradedStats = gradeAndSerializeExam(
+      exam.questions || [],
+      result.submittedAnswers
+    );
+    const essayCount = orderedQuestions.filter(q => !q.is_passage && !isAutoGraded(q)).length;
+    const totalAutoQuestions = Math.max(0, gradedStats.totalQuestions - essayCount);
+    const correctCount = gradedStats.correctCount;
+    const wrongCount = Math.max(0, totalAutoQuestions - correctCount);
     const deductedPoints = (exam.anti_cheat && exam.anti_cheat_penalty === 'deduct_points')
       ? violations * (exam.anti_cheat_deduct_per_violation || 5)
       : 0;
@@ -1044,7 +1118,7 @@ const ExamRunner = () => {
               <div className="bg-muted/50 rounded-xl p-3 text-center border">
                 <p className="text-2xl font-extrabold text-muted-foreground">{essayCount > 0 ? essayCount : '—'}</p>
                 <p className="text-xs text-muted-foreground font-medium">{essayCount > 0 ? 'Tự luận' : 'Tổng câu'}</p>
-                {essayCount === 0 && <p className="text-lg font-bold text-foreground">{orderedQuestions.length}</p>}
+                {essayCount === 0 && <p className="text-lg font-bold text-foreground">{gradedStats.totalQuestions}</p>}
               </div>
             </div>
 
@@ -1082,13 +1156,8 @@ const ExamRunner = () => {
   }
 
   // ── Exam UI ─────────────────────────────────────────────────────────────────
-  const totalQ = orderedQuestions.length;
-  const answered = orderedQuestions.reduce((n, _q, i) => {
-    const a = answers[i];
-    if (typeof a === "number") return n + 1;
-    if (typeof a === "string" && a.trim()) return n + 1;
-    return n;
-  }, 0);
+  const totalQ = countTotalGradableQuestions(orderedQuestions);
+  const answered = countAnsweredGradableQuestions(orderedQuestions, answers);
 
   const handleSubmitClick = () => {
     if (answered < totalQ) {
@@ -1278,15 +1347,24 @@ const ExamRunner = () => {
 
         {orderedQuestions.map((q: any, i: number) => {
           const type = qType(q);
-          const pts = q.points || 1;
           const origIdx = q.origIdx ?? i;
           const qKey = q.qKey || q.id || `q_${origIdx}`;
+          const isPassage = !!(q.is_passage && Array.isArray(q.sub_questions) && q.sub_questions.length > 0);
+          const pts = isPassage
+            ? q.sub_questions.reduce((acc: number, sq: any) => acc + Number(sq.points ?? 2), 0)
+            : (q.points || 1);
 
-          const currentAns = answers[qKey] ?? answers[origIdx] ?? answers[i];
-          const isAnswered = typeof currentAns === "number" || (typeof currentAns === "string" && (currentAns as string).trim().length > 0) || !!speakingRecordings[i];
+          const currentAns = extractRegularAnswer(answers, origIdx, q);
+          const isAnswered = isPassage
+            ? q.sub_questions.every((sq: any, sIdx: number) =>
+                isAnswerProvided(extractSubQuestionAnswer(answers, origIdx, q, sIdx, sq))
+              )
+            : (typeof currentAns === "number" ||
+                (typeof currentAns === "string" && (currentAns as string).trim().length > 0) ||
+                !!speakingRecordings[i]);
 
           const updateAns = (val: number | string) => {
-            setAnswers(a => ({ ...a, [qKey]: val, [origIdx]: val, [i]: val }));
+            setAnswers(a => ({ ...a, [qKey]: val, [`q_${origIdx}`]: val, [origIdx]: val }));
           };
 
           return (
@@ -1297,7 +1375,7 @@ const ExamRunner = () => {
                     {isAnswered ? <CheckCircle2 className="w-4 h-4" /> : i + 1}
                   </span>
                   <span className="flex-1 space-y-2">
-                    <FormattedText text={q.text} />
+                    <FormattedText text={q.question_text || q.text} />
                     {q.image_url && (
                       <div className="mt-2 max-w-lg rounded-xl overflow-hidden border shadow-xs bg-black/5">
                         <img src={q.image_url} alt="Ảnh minh họa câu hỏi" className="w-full h-auto max-h-80 object-contain mx-auto" />
@@ -1314,10 +1392,10 @@ const ExamRunner = () => {
                   </span>
                   <Badge variant="outline" className="shrink-0 font-normal">{pts} điểm</Badge>
                 </CardTitle>
-                {!isAutoGraded(q) && <p className="text-xs text-muted-foreground pl-9">Câu tự luận – giáo viên sẽ chấm tay.</p>}
+                {!isPassage && !isAutoGraded(q) && <p className="text-xs text-muted-foreground pl-9">Câu tự luận – giáo viên sẽ chấm tay.</p>}
               </CardHeader>
               <CardContent className="space-y-2">
-                {(type === "multiple_choice" || type === "true_false") && q.options.map((opt: string, oi: number) => {
+                {!isPassage && (type === "multiple_choice" || type === "true_false") && (q.options || []).map((opt: string, oi: number) => {
                   const selected = currentAns === oi || currentAns === String(oi);
                   return (
                     <button key={oi} type="button" onClick={() => updateAns(oi)}
@@ -1329,15 +1407,17 @@ const ExamRunner = () => {
                     </button>
                   );
                 })}
-                {type === "short_answer" && (
+                {!isPassage && type === "short_answer" && (
                   <div className="space-y-1">
                     <Textarea rows={2} placeholder="Nhập câu trả lời của bạn…"
                       value={typeof currentAns === "string" ? currentAns : ""}
                       onChange={e => updateAns(e.target.value)} />
-                    <p className="text-[11px] text-muted-foreground/70 italic text-right">Có thể nhấn Enter để xuống dòng</p>
+                    <p className="text-[11px] text-muted-foreground/70 italic text-right">
+                      Nếu điền nhiều dạng, có thể nhấn Enter xuống dòng hoặc ngăn cách bằng dấu /
+                    </p>
                   </div>
                 )}
-                {(type === "essay" || type === "speaking" || type === "roleplay") && (
+                {!isPassage && (type === "essay" || type === "speaking" || type === "roleplay") && (
                   <div className="space-y-1">
                     <Textarea rows={5} placeholder={type === 'speaking' ? "Dán link bài thu âm / video của bạn vào đây..." : type === 'roleplay' ? "Dán link bài hội thoại / kịch bản vào đây..." : "Viết bài làm của bạn tại đây…"}
                       value={typeof currentAns === "string" ? currentAns : ""}
@@ -1347,32 +1427,41 @@ const ExamRunner = () => {
                 )}
 
                 {/* Passage Sub-questions */}
-                {q.is_passage && Array.isArray(q.sub_questions) && q.sub_questions.length > 0 && (
+                {isPassage && (
                   <div className="space-y-4 mt-4 border-t pt-4">
                     <p className="text-xs font-bold text-primary uppercase tracking-wider">
                       Các câu hỏi con trong bài đọc:
                     </p>
                     {q.sub_questions.map((sq: any, sIdx: number) => {
                       const sqKey = `${qKey}_sub_${sIdx}`;
-                      const sqAns = answers[sqKey];
+                      const sqAns = extractSubQuestionAnswer(answers, origIdx, q, sIdx, sq);
+                      const sqText = sq.question_text || sq.text || "";
                       return (
                         <div key={sIdx} className="p-4 rounded-xl border bg-muted/20 space-y-3">
                           <div className="flex items-center justify-between text-sm font-semibold">
-                            <span>Câu {i + 1}.{sIdx + 1}: {sq.text}</span>
+                            <span>Câu {i + 1}.{sIdx + 1}: <FormattedText text={sqText} /></span>
                             <Badge variant="outline" className="text-xs font-normal">{sq.points || 2} điểm</Badge>
                           </div>
                           <div className="space-y-1.5">
                             {(sq.options || []).map((opt: string, oi: number) => {
-                              const selected = sqAns === oi;
+                              const selected = sqAns === oi || (sqAns !== undefined && sqAns !== null && sqAns !== "" && Number(sqAns) === oi);
                               return (
                                 <button
                                   key={oi}
                                   type="button"
-                                  onClick={() => setAnswers(a => ({ ...a, [sqKey]: oi }))}
+                                  onClick={() =>
+                                    setAnswers(a => ({
+                                      ...a,
+                                      [sqKey]: oi,
+                                      [`q_${origIdx}_sub_${sIdx}`]: oi,
+                                      [`${origIdx}_sub_${sIdx}`]: oi,
+                                      [`${origIdx}_${sIdx}`]: oi,
+                                    }))
+                                  }
                                   className={`w-full text-left p-2.5 rounded-lg border-2 transition-all flex items-center gap-2.5 ${selected ? 'border-primary bg-primary/10' : 'border-border hover:border-primary/40'}`}
                                 >
                                   <span className={`w-6 h-6 rounded-full border-2 flex items-center justify-center text-xs font-semibold shrink-0 ${selected ? 'border-primary bg-primary text-primary-foreground' : 'border-muted-foreground/40'}`}>
-                                    {String.fromCharCode(65 + oi)}
+                                    {selected ? <CheckCircle2 className="w-3.5 h-3.5" /> : String.fromCharCode(65 + oi)}
                                   </span>
                                   <FormattedText text={opt} />
                                 </button>

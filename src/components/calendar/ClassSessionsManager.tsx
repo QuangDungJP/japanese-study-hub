@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
-import { parseLocalDate, todayStr } from '@/lib/scheduleUtils';
+import { parseLocalDate, todayStr, shiftSessionsToNextAvailableDay } from '@/lib/scheduleUtils';
 import { formatWithJST, formatTimeWithJST } from '@/lib/dateUtils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -130,9 +130,16 @@ export const ClassSessionsManager = ({ classId, className, canEdit = false }: Pr
       return toast({ title: 'Thông báo', description: 'Không có buổi học nào bị ảnh hưởng', variant: 'destructive' });
     }
 
-    // Dynamic import to avoid circular dependency in UI
-    const { shiftSessionsToNextAvailableDay } = await import('@/lib/scheduleUtils'); // eslint-disable-line
-    const updatesList = shiftSessionsToNextAvailableDay(affectedSessions, occupiedDates);
+    // Infer full weekday pattern from all regular sessions of the class
+    const allWeekdays = Array.from(
+      new Set(
+        sessions
+          .filter(s => s.status !== 'makeup' && s.status !== 'cancelled')
+          .map(s => parseLocalDate(s.session_date).getDay())
+      )
+    );
+
+    const updatesList = shiftSessionsToNextAvailableDay(affectedSessions, occupiedDates, allWeekdays);
 
     if (updatesList.length === 0) {
        return toast({ title: 'Thông báo', description: 'Không thể tính toán lịch mới', variant: 'destructive' });
@@ -346,6 +353,7 @@ export const ClassSessionsManager = ({ classId, className, canEdit = false }: Pr
       meet_link: makeupData.meet_link || null,
       notes: notesText || null,
       status: 'makeup',
+      is_makeup: true,
     };
 
     const { error: insertErr } = await (supabase as any).from('class_sessions').insert(payload);

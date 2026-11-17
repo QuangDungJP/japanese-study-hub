@@ -129,12 +129,15 @@ const TeacherClassDetail = () => {
   const openAddStudent = async () => {
     setAddOpen(true);
     setSearchUser('');
-    const existingIds = students.map((s: any) => s.student_id);
-    const { data: roles } = await supabase.from('user_roles').select('user_id').eq('role', 'user');
-    const candidateIds = (roles || []).map((r: any) => r.user_id).filter((u: string) => !existingIds.includes(u));
-    if (candidateIds.length === 0) { setAvailableUsers([]); return; }
-    const { data: profs } = await supabase.from('profiles').select('user_id, full_name, avatar_url').in('user_id', candidateIds);
-    setAvailableUsers(profs || []);
+    const existingIds = new Set((students || []).map((s: any) => s.student_id));
+    const { data: profs, error } = await supabase
+      .from('profiles')
+      .select('user_id, full_name, avatar_url')
+      .order('full_name', { ascending: true })
+      .limit(500);
+    if (error) { setAvailableUsers([]); return; }
+    const candidateUsers = (profs || []).filter((p: any) => !existingIds.has(p.user_id));
+    setAvailableUsers(candidateUsers);
   };
 
   const addStudent = async (uid: string) => {
@@ -481,12 +484,14 @@ const TeacherClassDetail = () => {
             </div>
             <div className="max-h-80 overflow-y-auto space-y-2">
               {availableUsers.length === 0 ? (
-                <p className="text-center text-sm text-muted-foreground py-6">Không có học viên khả dụng</p>
+                <p className="text-center text-sm text-muted-foreground py-6">Tất cả học viên đã ở trong lớp này hoặc chưa có học viên khả dụng</p>
+              ) : availableUsers.filter((u) => !searchUser || (u.full_name || '').toLowerCase().includes(searchUser.toLowerCase())).length === 0 ? (
+                <p className="text-center text-sm text-muted-foreground py-6">Không tìm thấy học viên nào khớp với "{searchUser}"</p>
               ) : availableUsers
                 .filter((u) => !searchUser || (u.full_name || '').toLowerCase().includes(searchUser.toLowerCase()))
                 .map((u) => (
                   <div key={u.user_id} className="flex items-center justify-between p-2 rounded-lg border hover:bg-muted/40">
-                    <span className="text-sm">{u.full_name || 'Học viên'}</span>
+                    <span className="text-sm font-medium">{u.full_name || 'Học viên'}</span>
                     <Button size="sm" variant="outline" onClick={() => addStudent(u.user_id)}>
                       <Plus className="w-3 h-3 mr-1" />Thêm
                     </Button>
