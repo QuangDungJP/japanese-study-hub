@@ -1038,6 +1038,7 @@ export type Database = {
           banner_url: string | null
           color: string | null
           course_id: string | null
+          cover_image_url: string | null
           created_at: string
           custom_fields: Json
           description: string | null
@@ -1064,6 +1065,7 @@ export type Database = {
           banner_url?: string | null
           color?: string | null
           course_id?: string | null
+          cover_image_url?: string | null
           created_at?: string
           custom_fields?: Json
           description?: string | null
@@ -1090,6 +1092,7 @@ export type Database = {
           banner_url?: string | null
           color?: string | null
           course_id?: string | null
+          cover_image_url?: string | null
           created_at?: string
           custom_fields?: Json
           description?: string | null
@@ -1457,6 +1460,45 @@ export type Database = {
         }
         Relationships: []
       }
+      edu_game_accounts: {
+        Row: {
+          created_at: string
+          device_id: string | null
+          game_progress_reset_at: string | null
+          game_username: string
+          id: string
+          link_code: string
+          linked_at: string | null
+          plan: string
+          status: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          device_id?: string | null
+          game_progress_reset_at?: string | null
+          game_username: string
+          id?: string
+          link_code?: string
+          linked_at?: string | null
+          plan?: string
+          status?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          device_id?: string | null
+          game_progress_reset_at?: string | null
+          game_username?: string
+          id?: string
+          link_code?: string
+          linked_at?: string | null
+          plan?: string
+          status?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       event_form_fields: {
         Row: {
           created_at: string
@@ -1795,6 +1837,7 @@ export type Database = {
       exams: {
         Row: {
           ai_proctoring: boolean
+          allowed_class_ids: string[] | null
           anti_cheat: boolean
           anti_cheat_deduct_per_violation: number
           anti_cheat_max_violations: number
@@ -1813,6 +1856,7 @@ export type Database = {
           instructions: string | null
           is_public: boolean | null
           is_published: boolean | null
+          level: string | null
           location: string | null
           lock_after_end: boolean
           max_attempts: number
@@ -1828,6 +1872,7 @@ export type Database = {
           start_time: string
           starts_at: string | null
           teacher_id: string
+          thumbnail_url: string | null
           timer_mode: string
           title: string
           title_vi: string
@@ -1837,6 +1882,7 @@ export type Database = {
         }
         Insert: {
           ai_proctoring?: boolean
+          allowed_class_ids?: string[] | null
           anti_cheat?: boolean
           anti_cheat_deduct_per_violation?: number
           anti_cheat_max_violations?: number
@@ -1855,6 +1901,7 @@ export type Database = {
           instructions?: string | null
           is_public?: boolean | null
           is_published?: boolean | null
+          level?: string | null
           location?: string | null
           lock_after_end?: boolean
           max_attempts?: number
@@ -1870,6 +1917,7 @@ export type Database = {
           start_time: string
           starts_at?: string | null
           teacher_id: string
+          thumbnail_url?: string | null
           timer_mode?: string
           title: string
           title_vi: string
@@ -1879,6 +1927,7 @@ export type Database = {
         }
         Update: {
           ai_proctoring?: boolean
+          allowed_class_ids?: string[] | null
           anti_cheat?: boolean
           anti_cheat_deduct_per_violation?: number
           anti_cheat_max_violations?: number
@@ -1897,6 +1946,7 @@ export type Database = {
           instructions?: string | null
           is_public?: boolean | null
           is_published?: boolean | null
+          level?: string | null
           location?: string | null
           lock_after_end?: boolean
           max_attempts?: number
@@ -1912,6 +1962,7 @@ export type Database = {
           start_time?: string
           starts_at?: string | null
           teacher_id?: string
+          thumbnail_url?: string | null
           timer_mode?: string
           title?: string
           title_vi?: string
@@ -2283,10 +2334,13 @@ export type Database = {
       }
       marketing_popups: {
         Row: {
+          badge_text: string | null
+          button_text: string | null
           created_at: string | null
           description: string | null
           display_frequency: string | null
           end_at: string | null
+          event_id: string | null
           id: string
           image_url: string
           is_active: boolean | null
@@ -2301,10 +2355,13 @@ export type Database = {
           updated_at: string | null
         }
         Insert: {
+          badge_text?: string | null
+          button_text?: string | null
           created_at?: string | null
           description?: string | null
           display_frequency?: string | null
           end_at?: string | null
+          event_id?: string | null
           id?: string
           image_url: string
           is_active?: boolean | null
@@ -2319,10 +2376,13 @@ export type Database = {
           updated_at?: string | null
         }
         Update: {
+          badge_text?: string | null
+          button_text?: string | null
           created_at?: string | null
           description?: string | null
           display_frequency?: string | null
           end_at?: string | null
+          event_id?: string | null
           id?: string
           image_url?: string
           is_active?: boolean | null
@@ -2336,7 +2396,15 @@ export type Database = {
           title?: string
           updated_at?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "marketing_popups_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       meetings: {
         Row: {
@@ -2805,6 +2873,32 @@ export type Database = {
             columns: ["teacher_id"]
             isOneToOne: false
             referencedRelation: "teacher_public_view"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      teacher_pinned_classes: {
+        Row: {
+          class_id: string
+          created_at: string
+          user_id: string
+        }
+        Insert: {
+          class_id: string
+          created_at?: string
+          user_id: string
+        }
+        Update: {
+          class_id?: string
+          created_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "teacher_pinned_classes_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
             referencedColumns: ["id"]
           },
         ]
@@ -3386,12 +3480,52 @@ export type Database = {
         Args: { p_user_id: string; p_xp_amount?: number }
         Returns: Json
       }
+      can_teacher_view_profile: {
+        Args: { _target: string; _viewer: string }
+        Returns: boolean
+      }
+      claim_edu_game_account: {
+        Args: { p_game_username?: string }
+        Returns: {
+          created_at: string
+          device_id: string | null
+          game_progress_reset_at: string | null
+          game_username: string
+          id: string
+          link_code: string
+          linked_at: string | null
+          plan: string
+          status: string
+          user_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "edu_game_accounts"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       create_class_makeup: {
         Args: { p_class_id: string; p_replaced_id?: string; p_session: Json }
         Returns: string
       }
       equip_owned_avatar_frame: { Args: { p_code: string }; Returns: undefined }
       generate_slug: { Args: { input_text: string }; Returns: string }
+      get_class_member_emails: {
+        Args: { _user_ids: string[] }
+        Returns: {
+          email: string
+          full_name: string
+          user_id: string
+        }[]
+      }
+      get_event_registration_counts: {
+        Args: never
+        Returns: {
+          event_id: string
+          reg_count: number
+        }[]
+      }
       get_exercise_answers: {
         Args: { _exercise_id: string }
         Returns: {
@@ -3454,6 +3588,28 @@ export type Database = {
         Args: { p_equip?: boolean; p_item_id: string }
         Returns: Json
       }
+      redeem_edu_link_code: {
+        Args: { p_code: string; p_device_id: string }
+        Returns: {
+          created_at: string
+          device_id: string | null
+          game_progress_reset_at: string | null
+          game_username: string
+          id: string
+          link_code: string
+          linked_at: string | null
+          plan: string
+          status: string
+          user_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "edu_game_accounts"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      reset_my_edu_game_progress: { Args: never; Returns: string }
       send_class_announcement: {
         Args: { p_class_id: string; p_message: string; p_title: string }
         Returns: number
