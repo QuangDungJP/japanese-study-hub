@@ -40,42 +40,56 @@ const UserGuide = () => {
     {
       step: '01',
       title: 'Tham gia Lớp học Google Classroom 5 Tab',
-      description: 'Truy cập mục "Lớp học của tôi" để trải nghiệm không gian học tập trực tuyến hiện đại.',
+      description: 'Truy cập mục "Lớp học của tôi" để trải nghiệm không gian học tập trực tuyến đồng bộ 5 Tab.',
       details: [
-        '📌 Stream Bảng tin: Xem thông báo lớp, tài liệu tải về và link Google Meet học trực tuyến.',
-        '📚 Tab Bài học: Xem danh sách slide bài giảng tương tác visual chuẩn máy chiếu.',
-        '📝 Tab Bài tập & Thi: Làm bài tập rèn luyện trắc nghiệm, nộp bài phát âm/luận văn.',
-        '👥 Tab Học viên: Quản lý danh sách các bạn học cùng lớp.'
+        '📌 Stream (Bảng tin): Nơi nhận thông báo học, tài liệu tải về và link phòng học Google Meet/Zoom trực tiếp.',
+        '📚 Tab Bài học: Xem danh sách bài giảng tương tác đa phương tiện (âm thanh bản xứ, furigana, từ vựng theo ngữ cảnh).',
+        '🖥️ Slide & Trình chiếu: Ôn bài dễ dàng với giao diện chuẩn màn hình rộng, dãn dòng thoáng mắt.',
+        '📝 Tab Bài tập & Thi: Làm trắc nghiệm JLPT có chấm điểm tự động, nộp file ghi âm phát âm Kaiwa và bài viết.',
+        '👥 Tab Học viên & Thảo luận: Xem danh sách bạn cùng lớp, đặt câu hỏi trực tiếp dưới bài giảng để giảng viên giải đáp.'
       ]
     },
     {
       step: '02',
-      title: 'Rèn luyện 4 Kỹ năng chuẩn JLPT N5-N1',
-      description: 'Luyện tập chuyên sâu từng kỹ năng với phương pháp tương tác phản xạ.',
+      title: 'Rèn luyện 4 Kỹ năng chuẩn JLPT N5 - N1',
+      description: 'Luyện tập chuyên sâu từng kỹ năng với phương pháp tương tác phản xạ và phân tích lỗi sai.',
       details: [
-        '📖 Đọc hiểu: Bài đọc dịch nghĩa chi tiết từng câu kèm bảng từ vựng JLPT.',
-        '🎧 Luyện nghe: Audio chuẩn giọng bản xứ Nhật Bản, làm bài tập điền từ và chọn đáp án.',
-        '🗣️ Luyện nói & ✍️ Luyện viết: Thu âm bài Kaiwa và tập viết Kanji nộp cho giáo viên chấm.'
+        '📖 Đọc hiểu (Reading): Văn bản JLPT dãn dòng thoáng, tra nghĩa từng câu, hỗ trợ chú thích Furigana trên chữ Hán.',
+        '🎧 Luyện nghe (Listening): Audio chuẩn giọng Tokyo bản xứ, nghe 1 lần mô phỏng thi thật kèm script đối chiếu.',
+        '🗣️ Luyện nói (Kaiwa): Thu âm trực tiếp trên trình duyệt, lưu bản ghi âm để thầy cô nhận xét khẩu hình và ngữ điệu.',
+        '✍️ Luyện viết (Writing): Tập viết Kanji theo thứ tự nét, viết đoạn văn ngắn theo chủ đề và nhận sửa lỗi ngữ pháp.'
       ]
     },
     {
       step: '03',
-      title: 'Tích lũy Điểm XP & Chuỗi Streak 🔥',
-      description: 'Học tập vui vẻ như chơi game, duy trì thói quen học tập liên tục hàng ngày.',
+      title: 'Thi Thử JLPT & Phân Tích Điểm Số Chi Tiết',
+      description: 'Hệ thống phòng thi trực tuyến mô phỏng 100% cấu trúc đề thi thực tế theo chuẩn JEES.',
       details: [
-        '⚡ Nhận điểm XP tương ứng sau mỗi bài học hoặc bài tập hoàn thành.',
-        '🔥 Duy trì chuỗi Streak ngọn lửa học tập mỗi ngày không ngắt quãng.',
-        '🏆 Thăng hạng Cấp độ (Level) và đua Top Bảng xếp hạng Học viên.'
+        '⏱️ Đồng hồ đếm ngược từng phần: Kiến thức ngôn ngữ (Từ vựng/Hán tự), Ngữ pháp - Đọc hiểu, Nghe hiểu.',
+        '🎯 Điểm liệt & Điểm đỗ: Báo cáo kết quả chi tiết từng phần thi theo chuẩn JLPT, cảnh báo điểm liệt rõ ràng.',
+        '📊 Phân tích bài nộp chi tiết: Xem lại từng câu hỏi, đối chiếu đáp án học viên chọn với đáp án chuẩn và lời giải thích.',
+        '🔄 Luyện lại câu sai: Tính năng làm lại riêng những câu đã chọn sai giúp khắc sâu kiến thức.'
       ]
     },
     {
       step: '04',
-      title: 'Đặt lịch học Meeting 1:1 với Giảng viên',
-      description: 'Chọn khung giờ rảnh và đặt lịch luyện giao tiếp trực tiếp 1:1 cùng thầy cô.',
+      title: 'Tích lũy Điểm XP, Chuỗi Streak & Kho Võ Cụ Samurai',
+      description: 'Học tập cuốn hút như một tựa game nhập vai, duy trì kỷ luật học tập hàng ngày.',
       details: [
-        '📅 Xem danh sách giảng viên chất lượng tại mục Giảng viên.',
-        '📹 Đặt lịch hẹn và bấm "Vào phòng Meeting" khi đến giờ học.',
-        '📩 Gửi đơn xin nghỉ phép/dời lịch trực tiếp trên hệ thống nếu bận đột xuất.'
+        '⚡ Điểm XP & Cấp bậc: Mỗi bài hoàn thành tích lũy điểm kinh nghiệm để thăng hạng Samurai từ Tân binh lên Đại tướng.',
+        '🔥 Chuỗi Streak ngọn lửa: Học ít nhất 1 bài mỗi ngày để giữ vững chuỗi ngày học liên tục không bị gián đoạn.',
+        '🎁 Kho Võ cụ & Thẻ bài: Đổi huy hiệu, khung đại diện avatar độc quyền và phần thưởng trong Cửa hàng.',
+        '🏆 Bảng vàng vinh danh: Đua Top XP hàng tuần cùng hàng ngàn học viên trên toàn quốc.'
+      ]
+    },
+    {
+      step: '05',
+      title: 'Đặt Lịch Meeting 1:1 & Lớp Học Trực Tuyến',
+      description: 'Chủ động chọn lịch luyện phản xạ giao tiếp 1:1 cùng đội ngũ Giảng viên trình độ N1/Bản xứ.',
+      details: [
+        '📅 Chọn Giảng viên & Ca học: Xem hồ sơ, video giới thiệu và chọn khung giờ trống phù hợp trong tuần.',
+        '🔗 1-Click vào phòng học: Nút tham gia Google Meet/Zoom trực quan hiển thị ngay khi tới giờ học.',
+        '📩 Đơn xin nghỉ phép & Dời lịch: Gửi yêu cầu xin nghỉ phép có lý do trực tiếp trên hệ thống khi có việc đột xuất.'
       ]
     }
   ];
@@ -83,42 +97,47 @@ const UserGuide = () => {
   const teacherSteps = [
     {
       step: '01',
-      title: 'Quản lý Lớp học Google Classroom 5 Tab',
-      description: 'Không gian quản lý lớp học toàn diện 5 Tab chuyên nghiệp cho giảng viên.',
+      title: 'Điều Hành Lớp Học 5 Tab Chuẩn Google Classroom',
+      description: 'Quản lý toàn diện tiến độ, nội dung bài giảng và tương tác hai chiều với học viên.',
       details: [
-        '📌 Stream Bảng tin: Đăng thông báo, dán link phòng học Google Meet/Zoom và thảo luận với lớp.',
-        '📚 Tab Bài học & 🖥️ Trình chiếu Slide: Bật chế độ trình chiếu máy chiếu full màn hình khi dạy học.',
-        '📝 Tab Bài kiểm tra & Bài nộp: Chấm bài nộp phát âm/luận văn và theo dõi sĩ số học viên.'
+        '📌 Stream (Bảng tin): Đăng thông báo, dán link phòng học Google Meet/Zoom cố định và nhắc nhở hạn nộp bài.',
+        '📚 Tab Bài học: Xem ngân hàng bài giảng 4 kỹ năng chuẩn JLPT và đưa bài vào lộ trình lớp học.',
+        '🖥️ Chế độ Trình chiếu Máy chiếu: Kích hoạt Fullscreen visual sắc nét khi giảng dạy trực tiếp hoặc chia sẻ màn hình.',
+        '📝 Tab Bài kiểm tra: Theo dõi bài nộp, danh sách học viên đã nộp/chưa nộp và tiến độ hoàn thành.',
+        '👥 Tab Học viên: Xem danh sách lớp, thông tin liên lạc và tỷ lệ chuyên cần của từng bạn.'
       ]
     },
     {
       step: '02',
-      title: 'Chế độ Trình chiếu Slide Bài giảng',
-      description: 'Trình chiếu slide tương tác trực quan khi dạy học trên lớp hoặc qua Google Meet.',
+      title: 'Trình Chiếu Bài Giảng Fullscreen Tương Tác',
+      description: 'Công cụ đắc lực hỗ trợ giảng dạy trực tiếp trên lớp hoặc qua Google Meet.',
       details: [
-        '🎬 Kích hoạt chế độ Trình chiếu Full màn hình tối ưu máy chiếu với 1-Click.',
-        '🔤 Font chữ Nhật to rõ kèm bản dịch nghĩa và âm thanh bài đọc chuẩn bản xứ.',
-        '⚡ Chuyển slide mượt mà bằng phím mũi tên nhanh chóng.'
+        '🎬 Trình chiếu 1-Click: Giao diện tối ưu máy chiếu, chữ to rõ ràng, hỗ trợ Furigana chuẩn xác.',
+        '🔊 Bộ phát Audio tích hợp: Phát file nghe chuẩn bản xứ trực tiếp trên slide mà không cần mở tab ngoài.',
+        '👁️ Ẩn/Hiện đáp án & Bản dịch: Giúp giảng viên đặt câu hỏi gợi mở cho học viên suy nghĩ trước khi hiện đáp án.',
+        '⚡ Phím tắt điều khiển: Dùng phím mũi tên chuyển slide mượt mà, chuyên nghiệp.'
       ]
     },
     {
       step: '03',
-      title: 'Chấm điểm & Viết nhận xét Bài nộp',
-      description: 'Theo dõi sự tiến bộ và đưa ra định hướng học tập cho từng học viên.',
+      title: 'Chấm Bài Tự Luận, Thu Âm & Viết Nhận Xét Chi Tiết',
+      description: 'Đánh giá chính xác năng lực và đưa ra lời khuyên cá nhân hóa cho từng học viên.',
       details: [
-        '🔔 Nhận thông báo tự động khi học viên nộp bài thu âm hoặc bài viết.',
-        '🎯 So sánh bài làm với Đáp án tham khảo tiêu chuẩn của hệ thống.',
-        '💯 Nhập điểm số (0 - 100) và gửi lời nhận xét tư vấn chi tiết cho học viên.'
+        '🔔 Thông báo bài nộp mới: Nhận cảnh báo ngay khi học viên nộp bài ghi âm Kaiwa hoặc bài làm văn.',
+        '🎧 Nghe file thu âm trực tiếp: Đánh giá ngữ điệu, phát âm trường âm, ngắt nghỉ của học viên.',
+        '💯 Chấm điểm & Nhận xét: Nhập điểm (thang 0-100) và viết feedback định hướng cải thiện.',
+        '📈 Đồng bộ điểm vào hồ sơ: Điểm số và nhận xét tự động gửi vào trang thông báo của học viên.'
       ]
     },
     {
       step: '04',
-      title: 'Điểm danh & Quản lý Lịch dạy Timesheet',
-      description: 'Quản lý sĩ số lớp học, điểm danh chuyên cần và thời khóa biểu.',
+      title: 'Điểm Danh 1-Click & Bảng Chấm Công Giảng Dạy',
+      description: 'Quản lý sĩ số lớp học chính xác và theo dõi thù lao giảng dạy minh bạch.',
       details: [
-        '✅ Điểm danh 1-Click trạng thái Có mặt, Vắng mặt, Đi muộn, Có lý do.',
-        '📊 Thống kê tự động tỷ lệ chuyên cần của từng học viên.',
-        '💼 Quản lý ca dạy Meeting 1:1 và theo dõi Bảng chấm công Timesheet hàng tháng.'
+        '✅ Điểm danh chuyên cần: Đánh dấu Có mặt, Vắng mặt, Đi muộn, Có phép trong 30 giây.',
+        '📊 Tự động tính tỷ lệ chuyên cần: Cảnh báo học viên vắng nhiều để trung tâm kịp thời đôn đốc.',
+        '📅 Quản lý Lịch dạy & Ca Meeting: Xem tổng quan lịch dạy trong tuần và phê duyệt đơn xin nghỉ của học viên.',
+        '💼 Bảng chấm công (Timesheet): Tự động tổng hợp số giờ giảng và ca dạy phục vụ tính lương tháng.'
       ]
     }
   ];
@@ -126,42 +145,53 @@ const UserGuide = () => {
   const adminSteps = [
     {
       step: '01',
-      title: 'Quản trị Người dùng & Phân quyền Roles',
-      description: 'Điều hành toàn bộ cơ sở dữ liệu người dùng, phân cấp vai trò và bảo mật.',
+      title: 'Quản Trị Người Dùng & Phân Quyền Giảng Viên',
+      description: 'Quản lý tập trung toàn bộ dữ liệu người dùng, phân cấp vai trò chặt chẽ và bảo mật.',
       details: [
-        '👥 Xem danh sách người dùng, tiến độ học tập, level, XP và Streak.',
-        '🛡️ Cấp quyền Giảng viên (Teacher / Senior Teacher) an toàn.',
-        '🔒 Bảo mật quyền Admin chống thay đổi vai trò Admin chiếm quyền.'
+        '👥 Danh sách Người dùng: Tìm kiếm học viên theo email, tên, khóa học; xem XP, Streak và điểm thi.',
+        '🛡️ Phân quyền an toàn: Cấp quyền Giảng viên (Teacher) hoặc Điều hành viên (Moderator) theo đúng quy trình.',
+        '🔒 Bảo mật Quyền Admin: Khóa tính năng tự chỉnh sửa vai trò Admin tối cao nhằm ngăn chặn chiếm quyền.',
+        '👨‍🏫 Hồ sơ Giảng viên: Cập nhật bằng cấp JLPT N1/N2, tiểu sử, số năm kinh nghiệm và video giới thiệu.'
       ]
     },
     {
       step: '02',
-      title: 'Quản lý Đặt lịch Meeting 1:1 (Admin Bookings)',
-      description: 'Điều phối toàn bộ lịch hẹn luyện giao tiếp 1:1 giữa Học viên và Giảng viên.',
+      title: 'Điều Phối Lịch Bookings Meeting 1:1',
+      description: 'Quản trị tập trung các ca hẹn học giao tiếp 1:1 giữa Học viên và Giảng viên.',
       details: [
-        '📅 Xem danh sách các yêu cầu đặt lịch hẹn luyện nói 1:1 phát sinh.',
-        '🔗 Cấp link Google Meet tự động/tùy chỉnh và gửi thông báo tới 2 bên.',
-        '✔️ Phê duyệt hoặc hỗ trợ dời ca học khi có sự cố kỹ thuật.'
+        '📅 Quản lý lịch hẹn: Kiểm tra danh sách yêu cầu đặt lịch, ca học đã xác nhận và ca học đã hoàn tất.',
+        '🔗 Cung cấp link Google Meet: Tự động gửi link phòng học trực tuyến và thông báo email cho cả 2 bên.',
+        '✔️ Xử lý sự cố lịch: Hỗ trợ dời ca, hủy ca hoặc hoàn lại buổi học khi học viên/giảng viên gặp trục trặc.'
       ]
     },
     {
       step: '03',
-      title: 'Quản lý Khóa học, Lớp học & CMS Website Footer',
-      description: 'Tạo mới khóa học, lớp học và tùy biến giao diện website thương hiệu.',
+      title: 'Quản Lý Khóa Học, Lớp Học & Ngân Hàng Đề Thi',
+      description: 'Xây dựng và chuẩn hóa chương trình đào tạo Tiếng Nhật chất lượng cao từ N5 đến N1.',
       details: [
-        '🏫 Tạo Lớp học mới, phân công Giảng viên phụ trách và quản lý bài giảng.',
-        '🌐 Quản lý CMS Website: Sửa Banner Hero, Giới thiệu và Footer Chân trang.',
-        '✨ Cấu hình 3 bài viết nổi bật hiển thị ở khối Blog Trang chủ.'
+        '🏫 Tạo Lớp học mới: Thiết lập mã lớp, thời gian học, phân công giảng viên và gán khóa học tương ứng.',
+        '📚 Ngân hàng Bài giảng: Quản lý bài học 4 kỹ năng (Đọc, Nghe, Nói, Viết), chỉnh sửa nội dung và audio.',
+        '📝 Ngân hàng Đề thi JLPT: Soạn thảo câu hỏi trắc nghiệm, bài đọc hiểu kèm đoạn văn dãn dòng và Furigana.'
       ]
     },
     {
       step: '04',
-      title: 'Duyệt Đơn hàng Mua khóa học & Doanh thu',
-      description: 'Xác nhận giao dịch thanh toán mua khóa học và quản lý tài chính.',
+      title: 'Quản Trị CMS Website, Blog & Truyền Thông',
+      description: 'Tùy biến toàn bộ nội dung hiển thị trên trang chủ và các trang công khai.',
       details: [
-        '💳 Kiểm tra thông tin đơn hàng và ảnh minh chứng chuyển khoản ngân hàng.',
-        '✅ Tự động kích hoạt quyền học lập tức cho học viên sau khi duyệt.',
-        '📊 Xem biểu đồ báo cáo doanh thu tổng quan real-time.'
+        '🌐 CMS Website: Sửa Banner Hero, Câu chuyện thương hiệu, Giới thiệu trung tâm và Chân trang Footer.',
+        '📰 Quản lý Blog: Đăng bài viết chia sẻ phương pháp học, ghim 3 bài viết tiêu biểu lên khối Blog Trang chủ.',
+        '🎉 Quản lý Workshop & Sự kiện: Đăng tải lịch hội thảo trực tuyến và phát hành quà tặng tài liệu.'
+      ]
+    },
+    {
+      step: '05',
+      title: 'Duyệt Đơn Hàng Mua Khóa Học & Báo Cáo Tài Chính',
+      description: 'Kiểm soát thanh toán học phí chính xác và theo dõi doanh thu thời gian thực.',
+      details: [
+        '💳 Duyệt Đơn hàng: Đối chiếu thông tin chuyển khoản ngân hàng và hình ảnh ủy nhiệm chi/biên lai.',
+        '✅ Tự động kích hoạt: 1-Click mở khóa toàn bộ bài giảng và cấp quyền truy cập lớp cho học viên.',
+        '📊 Báo cáo Doanh thu: Biểu đồ trực quan doanh thu theo ngày, tuần, tháng và theo từng gói khóa học.'
       ]
     }
   ];

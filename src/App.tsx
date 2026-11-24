@@ -156,6 +156,8 @@ const App = () => (
               <Route path="/giao-vien/:slug" element={<TeacherDetail />} />
               <Route path="/teacher/:slug" element={<TeacherDetail />} />
                 <Route path="/faq" element={<About />} />
+                <Route path="/guide" element={<UserGuide />} />
+                <Route path="/huong-dan" element={<UserGuide />} />
                 <Route path="/huong-dan-cai-dat" element={<InstallGuide />} />
                 <Route path="/auth" element={<Auth />} />
               <Route path="/forgot-password" element={<ForgotPassword />} />
