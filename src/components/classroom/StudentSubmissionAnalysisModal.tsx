@@ -217,23 +217,23 @@ const StudentSubmissionAnalysisModal = ({ open, onOpenChange, data }: Props) => 
                       <div className="space-y-3">
                         {/* Question Header */}
                         <div className="flex items-start justify-between gap-3">
-                          <div className="flex items-start gap-2.5">
+                          <div className="flex items-start gap-2.5 flex-1 min-w-0">
                             <span className="w-6 h-6 rounded-full bg-muted flex items-center justify-center font-bold text-xs shrink-0 mt-0.5">
                               {idx + 1}
                             </span>
-                            <div>
-                              <div className="font-bold text-sm text-foreground leading-relaxed">
-                                <FormattedText text={q.question_text} />
+                            <div className="flex-1 min-w-0">
+                              <div className="font-bold text-sm text-foreground leading-[2] tracking-wide reading-passage whitespace-pre-wrap">
+                                <FormattedText text={q.question_text} asInline={false} />
                               </div>
                               {q.skill && (
-                                <Badge variant="outline" className="text-[10px] mt-1">
+                                <Badge variant="outline" className="text-[10px] mt-2">
                                   Kỹ năng: {q.skill}
                                 </Badge>
                               )}
                             </div>
                           </div>
 
-                          <Badge className={isCorrect ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white'}>
+                          <Badge className={isCorrect ? 'bg-emerald-600 text-white shrink-0' : 'bg-rose-600 text-white shrink-0'}>
                             {isCorrect ? 'Correct (Đúng)' : 'Incorrect (Sai)'}
                           </Badge>
                         </div>

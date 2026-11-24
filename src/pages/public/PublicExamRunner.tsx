@@ -443,8 +443,8 @@ export default function PublicExamRunner() {
                 <CardContent className="p-6">
                   {q.is_passage && q.sub_questions ? (
                     <div className="space-y-6">
-                      <div className="bg-slate-50 dark:bg-slate-900 p-5 rounded-2xl border mb-6 text-sm leading-relaxed whitespace-pre-wrap font-serif">
-                        <FormattedText text={q.passage_text || ''} />
+                      <div className="bg-slate-50 dark:bg-slate-900 p-5 rounded-2xl border mb-6 text-base md:text-lg leading-[2.2] tracking-wide whitespace-pre-wrap font-serif reading-passage">
+                        <FormattedText text={q.passage_text || ''} asInline={false} />
                       </div>
                       <div className="space-y-8 pl-4 border-l-2 border-primary/20">
                         {q.sub_questions.map((sq: any, sIdx: number) => {

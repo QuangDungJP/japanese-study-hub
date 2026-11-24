@@ -206,12 +206,25 @@ export default function JLPTExamRunner() {
     try {
       const validExamQuestions = (exam.questions || []).filter((q: any) => !isSystemConfigQuestion(q));
       const answersArr = validExamQuestions.map((q: any, i: number) => {
+        const origIdx = q?._origIdx !== undefined ? Number(q._origIdx) : i;
         if (q?.is_passage && Array.isArray(q.sub_questions) && q.sub_questions.length > 0) {
-          return q.sub_questions.map((_: any, sIdx: number) =>
-            answers[`${i}_${sIdx}`] !== undefined ? answers[`${i}_${sIdx}`] : null
-          );
+          return q.sub_questions.map((sq: any, sIdx: number) => {
+            const sqVal =
+              answers[`${origIdx}_${sIdx}`] !== undefined
+                ? answers[`${origIdx}_${sIdx}`]
+                : answers[`${i}_${sIdx}`] !== undefined
+                ? answers[`${i}_${sIdx}`]
+                : extractSubQuestionAnswer(answers, origIdx, q, sIdx, sq);
+            return sqVal !== undefined ? sqVal : null;
+          });
         }
-        return answers[i] !== undefined ? answers[i] : null;
+        const val =
+          answers[origIdx] !== undefined
+            ? answers[origIdx]
+            : answers[i] !== undefined
+            ? answers[i]
+            : extractRegularAnswer(answers, origIdx, q);
+        return val !== undefined ? val : null;
       });
       
       // Calculate scores per section
@@ -228,8 +241,14 @@ export default function JLPTExamRunner() {
       exam.questions.forEach((q: any, i: number) => {
         if (q.type === 'system_config') return;
         
-        const processQuestion = (question: any, answerKey: string | number) => {
-          const isCorrect = gradeSingleItem(question, answers[answerKey]);
+        const processQuestion = (question: any, answerKey: string | number, origIdx?: number, sIdx?: number) => {
+          let ansVal = answers[answerKey];
+          if (ansVal === undefined && origIdx !== undefined) {
+            ansVal = sIdx !== undefined
+              ? extractSubQuestionAnswer(answers, origIdx, q, sIdx, question)
+              : extractRegularAnswer(answers, origIdx, question);
+          }
+          const isCorrect = gradeSingleItem(question, ansVal);
           const pts = question.points !== undefined ? Number(question.points) : 5;
           masteryItems.push({ level: question.jlpt_level || q.jlpt_level || exam.level || 'N4', skill: question.skill || q.skill, correct: isCorrect });
           if (sections.vocab.some(vq => vq._origIdx === i || (vq.id && vq.id === q.id) || vq === q)) {
@@ -243,10 +262,10 @@ export default function JLPTExamRunner() {
 
         if (q.is_passage && q.sub_questions) {
           q.sub_questions.forEach((sq: any, sIdx: number) => {
-            processQuestion(sq, `${i}_${sIdx}`);
+            processQuestion(sq, `${i}_${sIdx}`, i, sIdx);
           });
         } else {
-          processQuestion(q, i);
+          processQuestion(q, i, i);
         }
       });
       
@@ -487,7 +506,7 @@ export default function JLPTExamRunner() {
                 {q.is_passage ? (
                   <div className="grid md:grid-cols-2 divide-y md:divide-y-0 md:divide-x border-t">
                     <div className="p-5 space-y-4 max-h-[80vh] overflow-y-auto custom-scrollbar">
-                      <div className="font-medium text-base leading-relaxed"><FormattedText text={q.passage_text || q.text || q.question_text || ''} /></div>
+                      <div className="font-medium text-base md:text-lg leading-[2.2] tracking-wide reading-passage whitespace-pre-wrap"><FormattedText text={q.passage_text || q.text || q.question_text || ''} asInline={false} /></div>
                       
                       {q.image_url && <img src={q.image_url} alt="Minh họa" className="max-w-full rounded-lg border" />}
                       
@@ -521,7 +540,13 @@ export default function JLPTExamRunner() {
                                         type="radio" 
                                         name={`q_${sqKey}`} 
                                         checked={sqAns === optIdx}
-                                        onChange={() => setAnswers(prev => ({ ...prev, [sqKey]: optIdx }))}
+                                        onChange={() => setAnswers(prev => ({
+                                          ...prev,
+                                          [sqKey]: optIdx,
+                                          [`${globalIdx}_${sIdx}`]: optIdx,
+                                          [`${localIdx}_${sIdx}`]: optIdx,
+                                          ...(q._origIdx !== undefined ? { [`${q._origIdx}_${sIdx}`]: optIdx } : {}),
+                                        }))}
                                         className="mt-1 w-4 h-4 accent-primary"
                                       />
                                       <span className="flex-1"><FormattedText text={opt} /></span>

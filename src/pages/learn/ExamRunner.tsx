@@ -1375,7 +1375,9 @@ const ExamRunner = () => {
                     {isAnswered ? <CheckCircle2 className="w-4 h-4" /> : i + 1}
                   </span>
                   <span className="flex-1 space-y-2">
-                    <FormattedText text={q.question_text || q.text} />
+                    <div className={isPassage ? "text-base md:text-lg leading-[2.2] tracking-wide reading-passage font-serif" : ""}>
+                      <FormattedText text={q.question_text || q.text} asInline={!isPassage} />
+                    </div>
                     {q.image_url && (
                       <div className="mt-2 max-w-lg rounded-xl overflow-hidden border shadow-xs bg-black/5">
                         <img src={q.image_url} alt="Ảnh minh họa câu hỏi" className="w-full h-auto max-h-80 object-contain mx-auto" />

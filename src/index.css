@@ -14,6 +14,41 @@
 }
 .meeting-heading { letter-spacing: 0; }
 
+/* Furigana / Ruby typography support */
+ruby.ruby-base {
+  ruby-position: over;
+  ruby-align: center;
+  display: inline-ruby;
+  line-height: inherit;
+}
+
+rt.ruby-rt {
+  font-size: 0.6em;
+  line-height: 1;
+  font-weight: 500;
+  color: hsl(var(--muted-foreground));
+  text-align: center;
+  user-select: none;
+  transform: translateY(-0.1em);
+}
+
+rp.ruby-rp {
+  display: none;
+}
+
+/* Reading passage enhanced line-height & typography */
+.reading-passage {
+  line-height: 2.2 !important;
+  letter-spacing: 0.035em;
+  font-feature-settings: "palt" 1;
+  word-break: break-word;
+}
+
+.reading-passage p {
+  margin-bottom: 1.25rem;
+  line-height: 2.2 !important;
+}
+
 
 
 @layer base {

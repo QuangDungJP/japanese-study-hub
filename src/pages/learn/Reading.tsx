@@ -185,7 +185,7 @@ const Reading = () => {
               )}
 
               <div 
-                className="prose prose-lg dark:prose-invert max-w-none leading-relaxed"
+                className="prose prose-lg dark:prose-invert max-w-none text-base md:text-lg leading-[2.2] tracking-wide reading-passage font-serif"
                 onMouseOver={handleWordHover}
                 onMouseOut={() => setHoveredWord(null)}
                 dangerouslySetInnerHTML={{ __html: activeLesson.content.text.replace(

@@ -333,14 +333,27 @@ export function extractSubQuestionAnswer(
   if (!rawAnswers || typeof rawAnswers !== "object") return undefined;
 
   const qKey = q?.id ? String(q.id) : `q_${origIdx}`;
+  const sqId = sq?.id ? String(sq.id) : "";
 
   // 1. Check direct flat keys first (used during live exam taking or flat object saves)
+  // Supports formats:
+  // - "q_X_sub_Y", "X_sub_Y", "X_Y", "X.Y"
+  // - 1-based variants: "q_X_sub_Y+1", "X+1_Y", "X+1_Y+1", "X+1.Y+1"
+  // - ID-based: sq.id, "qKey_sub_Y", "qKey_Y"
   const flatKeys = [
+    sqId,
     `${qKey}_sub_${sIdx}`,
+    `${qKey}_${sIdx}`,
     `q_${origIdx}_sub_${sIdx}`,
     `${origIdx}_sub_${sIdx}`,
     `${origIdx}_${sIdx}`,
-    sq?.id ? String(sq.id) : "",
+    `${origIdx}.${sIdx}`,
+    `q_${origIdx + 1}_sub_${sIdx}`,
+    `${origIdx + 1}_sub_${sIdx}`,
+    `${origIdx + 1}_${sIdx}`,
+    `${origIdx + 1}.${sIdx + 1}`,
+    `${origIdx + 1}_sub_${sIdx + 1}`,
+    `${origIdx + 1}_${sIdx + 1}`,
   ].filter(Boolean);
 
   for (const key of flatKeys) {
@@ -349,22 +362,45 @@ export function extractSubQuestionAnswer(
     }
   }
 
-  // 2. Check container at `rawAnswers[origIdx]` or `rawAnswers[qKey]`
-  const container = Array.isArray(rawAnswers)
-    ? rawAnswers[origIdx]
-    : rawAnswers[origIdx] ?? rawAnswers[String(origIdx)] ?? rawAnswers[qKey];
-
-  if (Array.isArray(container)) {
-    return container[sIdx];
+  // Also check if rawAnswers has keys with matching sq text or sq question
+  const sqText = sq?.text || sq?.question_text || sq?.question;
+  if (sqText && rawAnswers[sqText] !== undefined && rawAnswers[sqText] !== null) {
+    return rawAnswers[sqText];
   }
 
-  if (container && typeof container === "object") {
-    if (Array.isArray(container.sub_answers)) {
-      return container.sub_answers[sIdx];
+  // 2. Check container at `rawAnswers[origIdx]` or `rawAnswers[qKey]` or `rawAnswers[origIdx + 1]`
+  const containerCandidates = [
+    Array.isArray(rawAnswers) ? rawAnswers[origIdx] : undefined,
+    rawAnswers[origIdx],
+    rawAnswers[String(origIdx)],
+    rawAnswers[qKey],
+    Array.isArray(rawAnswers) ? rawAnswers[origIdx + 1] : undefined,
+    rawAnswers[origIdx + 1],
+    rawAnswers[String(origIdx + 1)],
+  ];
+
+  for (const container of containerCandidates) {
+    if (container === undefined || container === null) continue;
+
+    if (Array.isArray(container)) {
+      if (container[sIdx] !== undefined && container[sIdx] !== null) {
+        return container[sIdx];
+      }
+    } else if (typeof container === "object") {
+      if (Array.isArray(container.sub_answers)) {
+        if (container.sub_answers[sIdx] !== undefined && container.sub_answers[sIdx] !== null) {
+          return container.sub_answers[sIdx];
+        }
+      }
+      if (container[sIdx] !== undefined && container[sIdx] !== null) return container[sIdx];
+      if (container[String(sIdx)] !== undefined && container[String(sIdx)] !== null) return container[String(sIdx)];
+      if (container[sIdx + 1] !== undefined && container[sIdx + 1] !== null) return container[sIdx + 1];
+      if (container[String(sIdx + 1)] !== undefined && container[String(sIdx + 1)] !== null) return container[String(sIdx + 1)];
+      if (sqId && container[sqId] !== undefined && container[sqId] !== null) return container[sqId];
+    } else {
+      // If the container itself is a primitive (e.g. single sub-question or direct value)
+      if (sIdx === 0) return container;
     }
-    if (container[sIdx] !== undefined) return container[sIdx];
-    if (container[String(sIdx)] !== undefined) return container[String(sIdx)];
-    if (sq?.id && container[sq.id] !== undefined) return container[sq.id];
   }
 
   return undefined;
@@ -737,8 +773,11 @@ export function buildQuestionBreakdown(
         const sqTitle = String(
           sq?.text || sq?.question_text || sq?.question || `Câu nhỏ ${sIdx + 1}`
         ).trim();
+        // If passageExcerpt exists, format clearly: show question number and prompt, leaving passage for card view
         const displayQuestionText = passageExcerpt
-          ? `[${passageTitle} - Câu ${sqTitle}]\n${passageExcerpt}`
+          ? (sqTitle.startsWith('(') || sqTitle.startsWith('Câu')
+              ? `${sqTitle}\n\n${passageExcerpt}`
+              : `Câu ${origIdx + 1}.${sIdx + 1}: ${sqTitle}\n\n${passageExcerpt}`)
           : `Câu ${origIdx + 1}.${sIdx + 1}: ${sqTitle}`;
 
         breakdown.push({
