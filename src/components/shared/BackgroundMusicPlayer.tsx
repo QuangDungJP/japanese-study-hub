@@ -1,3 +1,4 @@
+import { useLocation } from 'react-router-dom';
 import { useState, useEffect, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
@@ -23,6 +24,7 @@ export interface Track {
 }
 
 export const BackgroundMusicPlayer = () => {
+  const { pathname } = useLocation();
   const { user } = useAuth();
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
@@ -273,6 +275,7 @@ export const BackgroundMusicPlayer = () => {
 
   // If component is not enabled, do not render
   // Chỉ hiển thị trình phát nhạc cho người dùng đã đăng nhập
+  if (/^\/(admin|teacher)(\/|$)/.test(pathname)) return null; // it covers tables and buttons in the work panels
   if (!user) return null;
   if (!visible && tracks.length === 0) return null;
   // Ẩn hoàn toàn khi có Dialog / Modal đang mở để tránh che nút Hủy / Tiếp tục / Lưu

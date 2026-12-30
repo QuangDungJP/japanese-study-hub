@@ -1,3 +1,5 @@
+import { compressImage } from '@/lib/compressImage';
+import { notifySubmission } from '@/lib/telegram';
 import { useEffect, useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -46,7 +48,7 @@ const SubmitDialog = ({ open, onOpenChange, assignment, existing, onSaved }: Pro
     if (!user) return;
     try {
       const path = `${assignment.class_id}/submissions/${user.id}/${Date.now()}_${file.name}`;
-      const { error } = await supabase.storage.from('class-assignments').upload(path, file);
+      const { error } = await supabase.storage.from('class-assignments').upload(path, await compressImage(file), { cacheControl: '31536000' });
       if (error) throw error;
       const { data } = supabase.storage.from('class-assignments').getPublicUrl(path);
       setAttachments(a => [...a, { kind: 'file', url: data.publicUrl, name: file.name }]);
@@ -78,7 +80,8 @@ const SubmitDialog = ({ open, onOpenChange, assignment, existing, onSaved }: Pro
       : await sb.from('class_assignment_submissions').insert(payload);
     setSaving(false);
     if (error) return toast({ title: 'Lỗi nộp bài', description: error.message, variant: 'destructive' });
-    
+    notifySubmission({ kind: 'assignment', id: assignment.id });
+
     // Auto-award +30 XP & streak update for homework submission
     try {
       await awardUserXpAndStreak(user.id, 30, 'assignment_submission');

@@ -1,3 +1,4 @@
+import { examLevel } from '@/lib/examGradingUtils';
 import React, { useState, useEffect } from 'react';
 import {
   Dialog,
@@ -75,7 +76,7 @@ export const AdminExamPoolsModal: React.FC<AdminExamPoolsModalProps> = ({
         stats[pId] = { total: 0, n5: 0, n4: 0, n3: 0, n2: 0, n1: 0 };
       }
       stats[pId].total += 1;
-      const lvl = (exam.exam_category || exam.level || 'N4').toUpperCase();
+      const lvl = examLevel(exam);
       if (lvl === 'N5') stats[pId].n5 += 1;
       else if (lvl === 'N4') stats[pId].n4 += 1;
       else if (lvl === 'N3') stats[pId].n3 += 1;

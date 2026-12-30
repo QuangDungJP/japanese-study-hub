@@ -51,7 +51,7 @@ const Blog = () => {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('blog_posts')
-        .select('*')
+        .select('id, title, title_vi, slug, excerpt, excerpt_vi, thumbnail_url, category, published_at, view_count')
         .eq('is_published', true)
         .order('published_at', { ascending: false })
         .limit(1)
@@ -85,7 +85,7 @@ const Blog = () => {
 
       let dataQuery = supabase
         .from('blog_posts')
-        .select('*')
+        .select('id, title, title_vi, slug, excerpt, excerpt_vi, thumbnail_url, category, published_at, view_count')
         .eq('is_published', true)
         .order('published_at', { ascending: false });
       

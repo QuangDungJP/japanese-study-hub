@@ -1,3 +1,4 @@
+import { EXAM_LIST_COLUMNS } from '@/lib/examColumns';
 import { useState, useEffect } from 'react';
 import { format } from 'date-fns';
 import { vi } from 'date-fns/locale';
@@ -57,7 +58,7 @@ export const ExamList = ({ showRegistered = false, onRegister }: ExamListProps) 
       // Fetch registrations first
       const { data: regs } = await supabase
         .from('exam_registrations')
-        .select('*, exams(*)')
+        .select(`*, exams(${EXAM_LIST_COLUMNS})`)
         .eq('student_id', user?.id);
 
       setRegistrations(regs as ExamRegistration[] || []);
@@ -67,7 +68,7 @@ export const ExamList = ({ showRegistered = false, onRegister }: ExamListProps) 
         const today = new Date().toISOString().split('T')[0];
         const { data: availableExams, error } = await supabase
           .from('exams')
-          .select('*')
+          .select(EXAM_LIST_COLUMNS)
           .eq('is_published', true)
           .gte('exam_date', today)
           .order('exam_date', { ascending: true });

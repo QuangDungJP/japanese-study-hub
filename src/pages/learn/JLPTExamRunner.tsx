@@ -1,4 +1,4 @@
-// @ts-nocheck
+import { notifySubmission } from '@/lib/telegram';
 import { useEffect, useState, useRef } from "react";
 import { localMockExam } from '@/data/mockJlptExam';
 import { getPracticePaper } from '@/data/practicePapers';
@@ -16,9 +16,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Trophy, Sparkles, Clock, AlertTriangle, Loader2, Play, BookOpen, Headphones, ShieldAlert, CheckCircle2, Mic, Square } from "lucide-react";
 import FormattedText from "@/components/shared/FormattedText";
 import { StudentTextTools } from "@/components/learn/StudentTextTools";
-import {
+import { gradeJlptExam,
   gradeSingleItem,
-  computeExamScore,
   isSystemConfigQuestion,
 } from "@/lib/examGradingUtils";
 
@@ -40,7 +39,7 @@ export default function JLPTExamRunner() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [locked, setLocked] = useState<string | null>(null);
-  const [answers, setAnswers] = useState<Record<number, any>>({});
+  const [answers, setAnswers] = useState<Record<string | number, any>>({});
   const [recordingId, setRecordingId] = useState<string | null>(null);
   
   // Section state
@@ -204,119 +203,8 @@ export default function JLPTExamRunner() {
     setSubmitting(true);
     
     try {
-      const validExamQuestions = (exam.questions || []).filter((q: any) => !isSystemConfigQuestion(q));
-      const answersArr = validExamQuestions.map((q: any, i: number) => {
-        const origIdx = q?._origIdx !== undefined ? Number(q._origIdx) : i;
-        if (q?.is_passage && Array.isArray(q.sub_questions) && q.sub_questions.length > 0) {
-          return q.sub_questions.map((sq: any, sIdx: number) => {
-            const sqVal =
-              answers[`${origIdx}_${sIdx}`] !== undefined
-                ? answers[`${origIdx}_${sIdx}`]
-                : answers[`${i}_${sIdx}`] !== undefined
-                ? answers[`${i}_${sIdx}`]
-                : extractSubQuestionAnswer(answers, origIdx, q, sIdx, sq);
-            return sqVal !== undefined ? sqVal : null;
-          });
-        }
-        const val =
-          answers[origIdx] !== undefined
-            ? answers[origIdx]
-            : answers[i] !== undefined
-            ? answers[i]
-            : extractRegularAnswer(answers, origIdx, q);
-        return val !== undefined ? val : null;
-      });
-      
-      // Calculate scores per section
-      let vocabCorrect = 0, readingCorrect = 0, listeningCorrect = 0;
-      let vocabTotal = 0, readingTotal = 0, listeningTotal = 0;
-      
-      const configQ = exam.questions.find((q: any) => q.type === 'system_config');
-      const scoringConfig = configQ?.config || {
-        difficulty_factor: 1.0,
-        section_pass: { language: 19, reading: 19, listening: 19, combined: 38 }
-      };
+      const { answersArr, totalScore, passed, breakdown: scoreBreakdown, predictedScore, level, items: masteryItems } = gradeJlptExam(exam, answers);
 
-      const masteryItems: any[] = [];
-      exam.questions.forEach((q: any, i: number) => {
-        if (q.type === 'system_config') return;
-        
-        const processQuestion = (question: any, answerKey: string | number, origIdx?: number, sIdx?: number) => {
-          let ansVal = answers[answerKey];
-          if (ansVal === undefined && origIdx !== undefined) {
-            ansVal = sIdx !== undefined
-              ? extractSubQuestionAnswer(answers, origIdx, q, sIdx, question)
-              : extractRegularAnswer(answers, origIdx, question);
-          }
-          const isCorrect = gradeSingleItem(question, ansVal);
-          const pts = question.points !== undefined ? Number(question.points) : 5;
-          masteryItems.push({ level: question.jlpt_level || q.jlpt_level || exam.level || 'N4', skill: question.skill || q.skill, correct: isCorrect });
-          if (sections.vocab.some(vq => vq._origIdx === i || (vq.id && vq.id === q.id) || vq === q)) {
-            vocabTotal += pts; if (isCorrect) vocabCorrect += pts;
-          } else if (sections.reading.some(rq => rq._origIdx === i || (rq.id && rq.id === q.id) || rq === q)) {
-            readingTotal += pts; if (isCorrect) readingCorrect += pts;
-          } else if (sections.listening.some(lq => lq._origIdx === i || (lq.id && lq.id === q.id) || lq === q)) {
-            listeningTotal += pts; if (isCorrect) listeningCorrect += pts;
-          }
-        };
-
-        if (q.is_passage && q.sub_questions) {
-          q.sub_questions.forEach((sq: any, sIdx: number) => {
-            processQuestion(sq, `${i}_${sIdx}`, i, sIdx);
-          });
-        } else {
-          processQuestion(q, i, i);
-        }
-      });
-      
-      const level = exam.exam_category || exam.level || 'N4';
-      let scoreBreakdown: any = {};
-      let totalScore = 0;
-      let passed = false;
-      const passTotal = exam.passing_score || 90;
-      
-      if (level === 'N4' || level === 'N5') {
-        // N4/N5: Knowledge (Vocab+Reading) 120pts, Listening 60pts
-        const knowledgePts = Math.round(((vocabCorrect + readingCorrect) / Math.max(1, vocabTotal + readingTotal)) * 120);
-        const listeningPts = Math.round((listeningTotal ? listeningCorrect / listeningTotal : (vocabCorrect + readingCorrect) / Math.max(1, vocabTotal + readingTotal)) * 60);
-        totalScore = knowledgePts + listeningPts;
-        
-        const passKnowledge = knowledgePts >= (scoringConfig.section_pass.combined || 38);
-        const passListen = listeningPts >= (scoringConfig.section_pass.listening || 19);
-        passed = passKnowledge && passListen && (totalScore >= passTotal);
-        
-        scoreBreakdown = {
-          knowledge: { score: knowledgePts, max: 120, passed: passKnowledge, min: scoringConfig.section_pass.combined || 38, name: "Kiến thức NN & Đọc hiểu" },
-          listening: { score: listeningPts, max: 60, passed: passListen, min: scoringConfig.section_pass.listening || 19, name: "Nghe hiểu" }
-        };
-      } else {
-        // N1/N2/N3: Vocab 60, Reading 60, Listening 60
-        const vocabPts = Math.round((vocabCorrect / Math.max(1, vocabTotal)) * 60);
-        const readingPts = Math.round((readingCorrect / Math.max(1, readingTotal)) * 60);
-        const listeningPts = Math.round((listeningTotal ? listeningCorrect / listeningTotal : (vocabCorrect + readingCorrect) / Math.max(1, vocabTotal + readingTotal)) * 60);
-        totalScore = vocabPts + readingPts + listeningPts;
-        
-        const passV = vocabPts >= (scoringConfig.section_pass.language || 19);
-        const passR = readingPts >= (scoringConfig.section_pass.reading || 19);
-        const passL = listeningPts >= (scoringConfig.section_pass.listening || 19);
-        passed = passV && passR && passL && (totalScore >= passTotal);
-        
-        scoreBreakdown = {
-          vocab: { score: vocabPts, max: 60, passed: passV, min: scoringConfig.section_pass.language || 19, name: "Từ vựng/Ngữ pháp" },
-          reading: { score: readingPts, max: 60, passed: passR, min: scoringConfig.section_pass.reading || 19, name: "Đọc hiểu" },
-          listening: { score: listeningPts, max: 60, passed: passL, min: scoringConfig.section_pass.listening || 19, name: "Nghe hiểu" }
-        };
-      }
-      
-      if (sections.kaiwa.length > 0) {
-        let kaiwaMax = 0;
-        sections.kaiwa.forEach(q => kaiwaMax += (q.points || 10));
-        scoreBreakdown.kaiwa = { score: 'Pending', max: kaiwaMax, passed: true, min: 0, name: "Giao tiếp (Kaiwa)" };
-      }
-      
-      // Calculate predicted real score
-      const predictedScore = Math.min(180, Math.max(0, Math.round(totalScore * (scoringConfig.difficulty_factor || 1.0))));
-      
       if (isLocalExamId(id)) {
         const localStr = localStorage.getItem(`mock_attempts_${user.id}`);
         let allAtts = [];
@@ -351,6 +239,7 @@ export default function JLPTExamRunner() {
           ({ error } = await supabase.from("exam_attempts").update(payload).eq("id", attemptId));
         }
         if (error) throw error;
+        notifySubmission({ kind: 'exam', id: attemptId });
       }
       
       let reward: any = null;
@@ -362,8 +251,9 @@ export default function JLPTExamRunner() {
         if (reward) toast({ title: `🎁 Phần thưởng hạng ${reward.tier}: ${reward.icon} ${reward.name}`, description: 'Đã thêm vào tủ đồ ở trang chủ.' });
       }
       setResult({ score: totalScore, total: exam.max_score || 180, passed, breakdown: scoreBreakdown, level, predicted_real: predictedScore });
-    } catch (err) {
-      toast({ title: "Lỗi nộp bài", variant: "destructive" });
+    } catch (err: any) {
+      console.error('Submit JLPT exam failed:', err);
+      toast({ title: "Lỗi nộp bài", description: err?.message, variant: "destructive" });
     } finally {
       setSubmitting(false);
     }
@@ -443,7 +333,7 @@ export default function JLPTExamRunner() {
   const secs = (timeLeft % 60).toString().padStart(2, '0');
   
   // Find global index offset for the current section to map to 'answers' state properly
-  const getGlobalIndex = (q: any) => exam.questions.findIndex((eq: any) => eq.id === q.id || eq === q);
+  const getGlobalIndex = (q: any): number => q._origIdx;
 
   return (
     <div className="max-w-4xl mx-auto space-y-6 pb-24">

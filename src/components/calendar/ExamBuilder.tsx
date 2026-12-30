@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -414,16 +413,16 @@ const AudioUpload = ({ audioUrl, audioPlayLimit, onChange, onClose }: AudioUploa
               onChange={(e) => setLinkInput(e.target.value)}
               onBlur={() => {
                 if (linkInput && linkInput.trim() !== audioUrl) {
-                  onChange(linkInput.trim());
+                  onChange(linkInput.trim(), audioPlayLimit);
                 } else if (!linkInput.trim() && audioUrl) {
-                  onChange(undefined);
+                  onChange(undefined, undefined);
                 }
               }}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
                   e.preventDefault();
                   if (linkInput && linkInput.trim() !== audioUrl) {
-                    onChange(linkInput.trim());
+                    onChange(linkInput.trim(), audioPlayLimit);
                   }
                 }
               }}

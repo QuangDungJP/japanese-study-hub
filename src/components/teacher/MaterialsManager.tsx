@@ -1,3 +1,4 @@
+import { compressImage } from '@/lib/compressImage';
 import { useState, useEffect, useRef, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -202,7 +203,7 @@ const MaterialsManager = ({ lessons, scope, readOnly, title }: Props) => {
         .slice(2, 8)}.${ext}`;
       const { error: upErr } = await supabase.storage
         .from("lesson-assets")
-        .upload(path, file, { contentType: file.type || undefined });
+        .upload(path, await compressImage(file), { cacheControl: '31536000' });
       if (upErr) throw upErr;
       const {
         data: { publicUrl },
@@ -255,7 +256,7 @@ const MaterialsManager = ({ lessons, scope, readOnly, title }: Props) => {
         .slice(2, 8)}.${ext}`;
       const { error: upErr } = await supabase.storage
         .from("lesson-assets")
-        .upload(path, file, { contentType: file.type || undefined });
+        .upload(path, await compressImage(file), { cacheControl: '31536000' });
       if (upErr) throw upErr;
       const {
         data: { publicUrl },

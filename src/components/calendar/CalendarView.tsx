@@ -1,3 +1,4 @@
+import { EXAM_LIST_COLUMNS } from '@/lib/examColumns';
 import React, { useState, useEffect, useCallback } from 'react';
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, isSameMonth, isSameDay, addMonths, subMonths, startOfWeek, endOfWeek } from 'date-fns';
 import { vi } from 'date-fns/locale';
@@ -104,12 +105,12 @@ export const CalendarView = ({ onEventClick, showEventTypes = ['booking', 'exam'
       // Fetch exams registered or directly scheduled
       const { data: examRegistrations } = await supabase
         .from('exam_registrations')
-        .select('*, exams(*)')
+        .select(`*, exams(${EXAM_LIST_COLUMNS})`)
         .eq('student_id', user?.id);
 
       const { data: directExams } = await supabase
         .from('exams')
-        .select('*')
+        .select(EXAM_LIST_COLUMNS)
         .gte('exam_date', startDate)
         .lte('exam_date', endDate);
 

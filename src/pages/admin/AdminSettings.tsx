@@ -1,3 +1,4 @@
+import TelegramLinkCard from '@/components/shared/TelegramLinkCard';
 import { useState, useEffect } from 'react';
 import { Save, Globe, BookOpen, Layers, Volume2, Settings2, Loader2, Eye, Layout, Monitor, Home, Lock, FileEdit, Smartphone, RefreshCw, Shield, Zap, AlertTriangle, CheckCircle2, Wifi } from 'lucide-react';
 import { APP_VERSION, APP_BUILD_TIME } from '@/lib/appVersion';
@@ -738,7 +739,8 @@ const AdminSettings = () => {
           </Card>
         </TabsContent>
 
-        <TabsContent value="general">
+        <TabsContent value="general" className="space-y-4">
+          <TelegramLinkCard />
           <div className="grid gap-4">
             <Card>
               <CardHeader><CardTitle>Cấu hình học tập</CardTitle></CardHeader>

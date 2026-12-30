@@ -1,4 +1,4 @@
-// @ts-nocheck
+import type { AppRole } from '@/hooks/useAuth';
 import { useState, useEffect } from 'react';
 import {
   Search, Loader2, Flame, Zap, Users, TrendingUp, BookOpen, Eye,
@@ -99,7 +99,7 @@ const AdminUsers = () => {
 
   const fetchGlobalStats = async () => {
     try {
-      const getCount = async (role: string) => {
+      const getCount = async (role: AppRole) => {
         const { count } = await supabase.from('user_roles').select('*', { count: 'exact', head: true }).eq('role', role);
         return count || 0;
       };
@@ -220,7 +220,7 @@ const AdminUsers = () => {
     }
   };
 
-  const assignRole = async (userId: string, role: string) => {
+  const assignRole = async (userId: string, role: AppRole) => {
     if (role === 'admin') {
       toast({ title: 'Bảo vệ Admin', description: 'Không thể cấp quyền Admin tại giao diện này.', variant: 'destructive' }); return;
     }
@@ -234,7 +234,7 @@ const AdminUsers = () => {
     } catch (error) { toast({ title: 'Lỗi', description: 'Không thể gán vai trò', variant: 'destructive' }); }
   };
 
-  const removeRole = async (userId: string, role: string) => {
+  const removeRole = async (userId: string, role: AppRole) => {
     if (role === 'admin') {
       toast({ title: 'Bảo vệ Admin', description: 'Không thể xóa vai trò Admin.', variant: 'destructive' }); return;
     }
@@ -467,7 +467,7 @@ const AdminUsers = () => {
                                     key={role}
                                     variant={rc?.badgeVariant as any || 'outline'}
                                     className={`text-[10px] px-2 py-0.5 font-semibold transition-all ${isAdmin ? 'cursor-default' : 'cursor-pointer hover:scale-105'} ${rc?.border || ''}`}
-                                    onClick={() => !isAdmin && removeRole(user.user_id, role)}
+                                    onClick={() => !isAdmin && removeRole(user.user_id, role as AppRole)}
                                     title={isAdmin ? 'Vai trò Admin được bảo vệ' : 'Click để gỡ quyền'}
                                   >
                                     {rc?.label || role} {!isAdmin && ' ×'}
@@ -523,7 +523,7 @@ const AdminUsers = () => {
                                 return (
                                   <DropdownMenuItem
                                     key={role}
-                                    onClick={() => hasRole ? removeRole(user.user_id, role) : assignRole(user.user_id, role)}
+                                    onClick={() => hasRole ? removeRole(user.user_id, role as AppRole) : assignRole(user.user_id, role)}
                                     className={`rounded-lg mt-1 cursor-pointer transition-colors ${hasRole ? 'bg-primary/10 text-primary font-medium' : ''}`}
                                   >
                                     <Icon className={`w-4 h-4 mr-2 ${hasRole ? 'text-primary' : rc.color}`} />

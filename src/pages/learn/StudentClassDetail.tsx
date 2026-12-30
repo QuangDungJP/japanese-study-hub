@@ -1,3 +1,6 @@
+import { EXAM_LIST_COLUMNS } from '@/lib/examColumns';
+import { compressImage } from '@/lib/compressImage';
+import { notifySubmission } from '@/lib/telegram';
 import { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
@@ -43,7 +46,7 @@ const StudentClassDetail = () => {
       sb.from('classes').select('*').eq('id', id).maybeSingle(),
       sb.from('lessons').select('*').eq('class_id', id).eq('is_published', true).order('start_at', { ascending: true, nullsFirst: false }),
       sb.from('class_assignments').select('*').eq('class_id', id).order('start_at', { ascending: true, nullsFirst: false }),
-      sb.from('exams').select('*').eq('class_id', id).eq('is_published', true).order('exam_date', { ascending: true }),
+      sb.from('exams').select(EXAM_LIST_COLUMNS).eq('class_id', id).eq('is_published', true).order('exam_date', { ascending: true }),
       sb.from('class_assignment_submissions').select('*').eq('student_id', user.id),
     ]);
     setCls(c); setLessons(l || []); setAssignments(a || []); setExams(e || []); setSubmissions(s || []);
@@ -96,7 +99,7 @@ const StudentClassDetail = () => {
     setUploading(true);
     try {
       const path = `submissions/${user.id}/${subAssignment.id}_${Date.now()}_${file.name}`;
-      const { error } = await supabase.storage.from('class-assignments').upload(path, file);
+      const { error } = await supabase.storage.from('class-assignments').upload(path, await compressImage(file), { cacheControl: '31536000' });
       if (error) throw error;
       const { data } = supabase.storage.from('class-assignments').getPublicUrl(path);
       setSubForm(f => ({ ...f, file_url: data.publicUrl }));
@@ -127,6 +130,7 @@ const StudentClassDetail = () => {
     };
     const { error } = await sb.from('class_assignment_submissions').upsert(payload, { onConflict: 'assignment_id,student_id' });
     if (error) return toast({ title: 'Lỗi', description: error.message, variant: 'destructive' });
+    notifySubmission({ kind: 'assignment', id: subAssignment.id });
     toast({ title: 'Đã nộp bài' });
     setSubOpen(false);
     fetchAll();

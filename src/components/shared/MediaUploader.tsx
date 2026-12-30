@@ -1,3 +1,4 @@
+import { compressImage } from '@/lib/compressImage';
 import { useState, useRef } from 'react';
 import { Upload, X, Image, Film, Loader2, Check, AlertCircle, FileText, FolderOpen } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -73,7 +74,7 @@ const MediaUploader = ({
 
       const { error: uploadError } = await supabase.storage
         .from(bucket)
-        .upload(fileName, file);
+        .upload(fileName, await compressImage(file), { cacheControl: '31536000' });
 
       if (uploadError) throw uploadError;
 

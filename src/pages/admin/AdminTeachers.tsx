@@ -1,3 +1,4 @@
+import { compressImage } from '@/lib/compressImage';
 import { useEffect, useState, useRef, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useQueryClient } from "@tanstack/react-query";
@@ -155,7 +156,7 @@ export default function AdminTeachers() {
   const handleCropComplete = async (blob: Blob) => {
     const ext = 'jpg';
     const fileName = `teachers/${Date.now()}-${Math.random().toString(36).substr(2, 9)}.${ext}`;
-    const { error: uploadError } = await supabase.storage.from('website-assets').upload(fileName, blob, { contentType: 'image/jpeg' });
+    const { error: uploadError } = await supabase.storage.from('website-assets').upload(fileName, await compressImage(blob), { cacheControl: '31536000' });
     if (uploadError) {
       toast({ title: 'Lỗi upload ảnh đã cắt', variant: 'destructive' });
       return;

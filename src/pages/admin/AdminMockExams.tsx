@@ -1,4 +1,4 @@
-// @ts-nocheck
+import { examLevel } from '@/lib/examGradingUtils';
 import { useState, useEffect, useMemo } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent } from '@/components/ui/card';
@@ -158,7 +158,7 @@ export default function AdminMockExams() {
 
     setCreating(true);
     try {
-      const { data, error } = await supabase.from('exams').insert({
+      const { data, error } = await (supabase as any).from('exams').insert({
         title_vi: createForm.title_vi.trim(),
         title: createForm.title_vi.trim(),
         exam_type: 'jlpt_mock',
@@ -202,7 +202,7 @@ export default function AdminMockExams() {
 
     setCreating(true);
     try {
-      const { error } = await supabase.from('exams').insert({
+      const { error } = await (supabase as any).from('exams').insert({
         title_vi: externalForm.title_vi.trim(),
         title: externalForm.title_vi.trim(),
         exam_type: 'jlpt_mock',
@@ -269,7 +269,7 @@ export default function AdminMockExams() {
   // Clone Exam
   const handleCloneExam = async (exam: any) => {
     try {
-      const { error } = await supabase.from('exams').insert({
+      const { error } = await (supabase as any).from('exams').insert({
         title_vi: `${exam.title_vi} (Bản sao)`,
         title: `${exam.title || exam.title_vi} (Copy)`,
         exam_type: 'jlpt_mock',
@@ -334,7 +334,7 @@ export default function AdminMockExams() {
         },
       ];
 
-      const { error } = await supabase.from('exams').insert({
+      const { error } = await (supabase as any).from('exams').insert({
         title_vi: `Đề Thi Thử Mẫu JLPT N4 Chuẩn Quốc Tế (${new Date().toLocaleDateString('vi-VN')})`,
         title: 'JLPT N4 Mock Test Standard',
         exam_type: 'jlpt_mock',
@@ -371,7 +371,7 @@ export default function AdminMockExams() {
       const title = (exam.title_vi || exam.title || '').toLowerCase();
       const matchesSearch = !searchQuery.trim() || title.includes(searchQuery.trim().toLowerCase());
 
-      const lvl = (exam.exam_category || exam.level || '').toUpperCase();
+      const lvl = examLevel(exam, '');
       const matchesLevel = selectedLevel === 'all' || lvl === selectedLevel.toUpperCase();
 
       const matchesStatus =
@@ -671,7 +671,7 @@ export default function AdminMockExams() {
           {filteredExams.map((exam) => {
             const isExternal = exam.questions?.[0]?.type === 'external_link';
             const externalUrl = isExternal ? exam.questions[0]?.url : null;
-            const lvl = (exam.exam_category || exam.level || 'N4').toUpperCase();
+            const lvl = examLevel(exam);
             const levelConfig = LEVEL_DEFAULTS[lvl] || LEVEL_DEFAULTS.N4;
             const questionCount = Array.isArray(exam.questions) ? exam.questions.filter((q: any) => q.type !== 'system_config').length : 0;
             const examPoolId = getExamPoolId(exam);

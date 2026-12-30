@@ -1,3 +1,4 @@
+import { examLevel } from '@/lib/examGradingUtils';
 import { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Link, useNavigate } from 'react-router-dom';
@@ -80,7 +81,7 @@ export default function PublicExamList() {
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 max-w-7xl mx-auto">
             {exams.map((exam, i) => {
-              const lvl = (exam.exam_category || exam.level || 'N4').toUpperCase();
+              const lvl = examLevel(exam);
               const levelConfig = LEVEL_DEFAULTS[lvl] || LEVEL_DEFAULTS.N4;
 
               return (

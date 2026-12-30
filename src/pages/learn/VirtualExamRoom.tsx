@@ -1,3 +1,4 @@
+import { examLevel } from '@/lib/examGradingUtils';
 import { useState, useEffect } from 'react';
 import { localMockExam } from '@/data/mockJlptExam';
 import { supabase } from '@/integrations/supabase/client';
@@ -425,7 +426,7 @@ const ExamGrid = ({ exams, attempts, navigate }: { exams: JLPTExam[], attempts: 
               <div className="flex justify-between items-start gap-4 mb-4">
                 <div className="flex gap-1.5 items-center flex-wrap">
                   <Badge className="bg-zinc-100 text-zinc-900 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-100 border-none font-bold px-3 py-1 rounded-full text-xs">
-                    {exam.exam_category || exam.level || 'JLPT'}
+                    {examLevel(exam, 'JLPT')}
                   </Badge>
                   {currentPool && (
                     <Badge variant="outline" className="text-xs border-purple-200 dark:border-purple-800/80 bg-purple-500/10 text-purple-700 dark:text-purple-300 gap-1 font-semibold">

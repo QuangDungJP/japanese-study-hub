@@ -48,30 +48,6 @@ export const sendAbsenceNotification = async (payload: AbsenceEmailPayload) => {
       });
     }
 
-    // 2. Send email via Resend if email is available
-    const recipientEmail = payload.teacherEmail || 'admin@quangdungnihongo.com';
-    const htmlEmail = buildHTMLNotificationEmail({
-      title: `Đơn xin nghỉ học từ học viên ${payload.studentName}`,
-      badgeText: 'ĐƠN XIN NGHỈ HỌC',
-      recipientName: 'Thầy/Cô Giáo Viên',
-      mainContentHtml: `Học viên <b>${payload.studentName}</b> đã gửi đơn xin phép vắng mặt trong buổi học sắp tới. Kính mong Thầy/Cô nắm thông tin để sắp xếp nội dung bài giảng.`,
-      infoItems: [
-        { label: 'Học viên', value: payload.studentName, icon: '👤' },
-        { label: 'Lớp học', value: payload.className, icon: '📚' },
-        { label: 'Ngày xin nghỉ', value: payload.sessionDate, icon: '📅' },
-        { label: 'Lý do xin nghỉ', value: payload.reason, icon: '📝' },
-      ],
-      actionBtnText: 'Quản Lý Lớp Học',
-      actionBtnUrl: 'https://quangdungnihongo.com/teacher/classes',
-    });
-
-    await sendEmailViaResend({
-      to: recipientEmail,
-      subject: `📌 [Đơn xin nghỉ học] ${payload.studentName} - Lớp ${payload.className} (${payload.sessionDate})`,
-      html: htmlEmail,
-    });
-
-    console.log('[EmailService] Absence notification sent via Resend:', payload);
     return { success: true };
   } catch (error) {
     console.error('[EmailService] Error sending absence notification:', error);
@@ -119,7 +95,6 @@ export const sendMakeupClassInvitation = async (payload: MakeupEmailPayload) => 
       });
     }
 
-    console.log('[EmailService] Makeup class invitation sent via Resend:', payload);
     return { success: true };
   } catch (error) {
     console.error('[EmailService] Error sending makeup invitation:', error);
@@ -167,7 +142,6 @@ export const sendGradingNotification = async (payload: GradingEmailPayload) => {
       });
     }
 
-    console.log('[EmailService] Grading notification sent via Resend:', payload);
     return { success: true };
   } catch (error) {
     console.error('[EmailService] Error sending grading notification:', error);

@@ -1,3 +1,4 @@
+import { compressImage } from '@/lib/compressImage';
 import { useState, useEffect, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
@@ -162,34 +163,13 @@ const ProfilePage = () => {
 
     try {
       setUploading(true);
-      let finalUrl = '';
-
-      try {
-        const ext = file.name.split('.').pop() || 'jpg';
-        const filePath = `${user.id}/avatar_${Date.now()}.${ext}`;
-
-        const { error: uploadError } = await supabase.storage
-          .from('avatars')
-          .upload(filePath, file, { upsert: true });
-
-        if (!uploadError) {
-          const { data: { publicUrl } } = supabase.storage
-            .from('avatars')
-            .getPublicUrl(filePath);
-          finalUrl = `${publicUrl}?t=${Date.now()}`;
-        }
-      } catch (e) {
-        console.warn('Storage upload fallback:', e);
-      }
-
-      // Base64 fallback if storage bucket is restricted
-      if (!finalUrl) {
-        finalUrl = await new Promise<string>((resolve) => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(reader.result as string);
-          reader.readAsDataURL(file);
-        });
-      }
+      const ext = file.name.split('.').pop() || 'jpg';
+      const filePath = `${user.id}/avatar_${Date.now()}.${ext}`;
+      const { error: uploadError } = await supabase.storage
+        .from('avatars')
+        .upload(filePath, await compressImage(file), { cacheControl: '31536000' });
+      if (uploadError) throw uploadError;
+      const finalUrl = supabase.storage.from('avatars').getPublicUrl(filePath).data.publicUrl;
 
       // Update profiles
       const { error: updateError } = await supabase

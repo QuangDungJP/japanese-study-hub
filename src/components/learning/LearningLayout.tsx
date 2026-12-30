@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
+import PageSpinner from '@/components/layout/PageSpinner';
 import { Outlet, Link } from 'react-router-dom';
 import Sidebar from './Sidebar';
 import TopBar from './TopBar';
@@ -26,7 +27,7 @@ const LearningLayout = () => {
         <div className="flex items-center gap-2">
           <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
             <SheetTrigger asChild>
-              <Button variant="ghost" size="icon" className="shrink-0 h-9 w-9 rounded-xl active:scale-95">
+              <Button variant="ghost" size="icon" aria-label="Mở menu" className="shrink-0 h-9 w-9 rounded-xl active:scale-95">
                 <Menu className="w-5 h-5" />
               </Button>
             </SheetTrigger>
@@ -67,9 +68,8 @@ const LearningLayout = () => {
         <div className="hidden lg:block">
           <TopBar />
         </div>
-        <main className="p-3 pt-18 pb-24 lg:pt-0 lg:p-6 lg:pb-6">
-          <div className="lg:hidden mb-0" />
-          <Outlet />
+        <main className="px-3 pb-24 pt-[4.5rem] lg:p-6">
+          <Suspense fallback={<PageSpinner />}><Outlet /></Suspense>
         </main>
       </div>
     </div>

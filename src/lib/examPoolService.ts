@@ -1,3 +1,4 @@
+import { examLevel } from '@/lib/examGradingUtils';
 import { supabase } from '@/integrations/supabase/client';
 
 export interface SectionPassConfig {
@@ -257,7 +258,7 @@ export function getNextUntakenExam(
   for (let i = 0; i < sortedPools.length; i++) {
     const pool = sortedPools[i];
     const poolExams = allExams.filter((exam) => {
-      const examLvl = (exam.exam_category || exam.level || 'N4').toUpperCase();
+      const examLvl = examLevel(exam);
       if (examLvl !== normalizedLevel) return false;
       const examPoolId = getExamPoolId(exam);
       return examPoolId === pool.id;
@@ -289,7 +290,7 @@ export function getNextUntakenExam(
   // If student completed all exams across ALL pools:
   // Fall back to first pool and select the least recently completed or random
   const firstPoolExams = allExams.filter((exam) => {
-    const examLvl = (exam.exam_category || exam.level || 'N4').toUpperCase();
+    const examLvl = examLevel(exam);
     return examLvl === normalizedLevel;
   });
 

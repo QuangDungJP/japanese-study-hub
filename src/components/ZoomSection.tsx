@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { Button } from "@/components/ui/button";
 import { Video, Users, Calendar, Clock, MessageCircle, Award } from "lucide-react";
 import { useAllWebsiteContent } from "@/hooks/useWebsiteContent";
@@ -132,11 +131,11 @@ const ZoomSection = () => {
               {/* Main Real Slide Video Stream */}
               <div className="relative aspect-video bg-black overflow-hidden">
                 <img 
-                  src={zoomData?.imageUrl || zoomContent?.image_url || "/img/zoom-meeting.png"} 
+                  src={zoomContent?.image_url || "/img/zoom-meeting.png"} 
                   alt="Lớp học Google Meet thực tế" 
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
                   onError={(e) => {
-                    (e.target as HTMLElement).src = 'https://images.unsplash.com/photo-1531482615713-2afd69097998?w=1000&auto=format&fit=crop&q=80';
+                    e.currentTarget.src = 'https://images.unsplash.com/photo-1531482615713-2afd69097998?w=1000&auto=format&fit=crop&q=80';
                   }}
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent pointer-events-none" />

@@ -1,8 +1,5 @@
 import { supabase } from '@/integrations/supabase/client';
 
-const RESEND_API_KEY = import.meta.env.VITE_RESEND_API_KEY || 're_fco1Scup_KyzVKpNYxJA69BuTWeyAZjCN';
-const SENDER_EMAIL = 'Quang Dũng Nihongo <onboarding@resend.dev>'; // Có thể thay bằng admin@quangdungnihongo.com sau khi verify domain Resend
-
 export interface ResendEmailParams {
   to: string | string[];
   subject: string;
@@ -11,7 +8,7 @@ export interface ResendEmailParams {
 }
 
 /**
- * Hàm gửi email trực tiếp qua Resend API v1
+ * Gửi email qua edge function send-email (chỉ giáo viên và admin)
  */
 export async function sendEmailViaResend(params: ResendEmailParams): Promise<{ success: boolean; data?: any; error?: string }> {
   try {
@@ -25,29 +22,16 @@ export async function sendEmailViaResend(params: ResendEmailParams): Promise<{ s
       return { success: false, error: 'Địa chỉ email nhận không hợp lệ' };
     }
 
-    const response = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${RESEND_API_KEY}`,
-      },
-      body: JSON.stringify({
-        from: SENDER_EMAIL,
+    // The Resend key lives only in the edge function; it must never reach the browser.
+    const { data, error } = await supabase.functions.invoke('send-email', {
+      body: {
         to: validEmails,
         subject: params.subject,
         html: params.html,
-        reply_to: params.replyTo || 'support@quangdungnihongo.com',
-      }),
+        replyTo: params.replyTo || 'support@quangdungnihongo.com',
+      },
     });
-
-    const data = await response.json();
-
-    if (!response.ok) {
-      console.error('[Resend Error]', data);
-      return { success: false, error: data.message || 'Lỗi gửi mail Resend API' };
-    }
-
-    console.log('[Resend Success] Email sent:', data);
+    if (error) throw error;
     return { success: true, data };
   } catch (err: any) {
     console.error('[Resend Exception]', err);

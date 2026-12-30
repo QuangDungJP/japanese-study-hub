@@ -23,7 +23,8 @@ export const MobileBottomNav = () => {
     pathname.includes("/mock-exams/") ||
     pathname.includes("/exams/") ||
     pathname.startsWith("/phong-hoc") ||
-    pathname.startsWith("/admin");
+    pathname.startsWith("/admin") ||
+    pathname.startsWith("/teacher");
 
   if (isHiddenRoute) return null;
 

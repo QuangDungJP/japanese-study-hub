@@ -92,7 +92,7 @@ export async function copyClass(sourceClassId: string, newName: string, userId: 
     class_id: classId,
     created_by: userId,
     session_date: shiftDate(s.session_date),
-    status: 'upcoming',
+    status: 'scheduled',
   })), 'Buổi học'));
 
   // 3. Chủ đề Classwork

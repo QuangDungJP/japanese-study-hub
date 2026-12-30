@@ -1,4 +1,4 @@
-// @ts-nocheck
+import { examLevel, isSystemConfigQuestion } from "@/lib/examGradingUtils";
 import { useEffect, useState } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -57,7 +57,7 @@ export default function PublicExamRunner() {
           return;
         }
 
-        const qs = data.questions || [];
+        const qs = ((data.questions || []) as any[]).filter(q => !isSystemConfigQuestion(q));
         const grouped = {
           vocab: qs.filter((q: any) => q.skill === 'vocabulary' || q.skill === 'kanji' || (!q.skill && !q.audio_url)),
           reading: qs.filter((q: any) => q.skill === 'reading' || q.skill === 'grammar'),
@@ -137,7 +137,7 @@ export default function PublicExamRunner() {
     };
 
     exam.questions.forEach((q: any, i: number) => {
-      if (q.type === 'system_config') return;
+      if (isSystemConfigQuestion(q)) return;
       
       const processQuestion = (question: any, answerKey: string | number) => {
         const isCorrect = answers[answerKey] !== undefined && answers[answerKey] === question.correct_index;
@@ -172,7 +172,7 @@ export default function PublicExamRunner() {
       }
     });
     
-    const level = exam.exam_category || exam.level || 'N4';
+    const level = examLevel(exam);
     let scoreBreakdown: any = {};
     let totalScore = 0;
     let passed = false;

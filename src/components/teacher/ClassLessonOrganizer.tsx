@@ -1,3 +1,4 @@
+import { compressImage } from '@/lib/compressImage';
 import { useState, useEffect, useMemo } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
@@ -569,7 +570,7 @@ export const ClassLessonOrganizer = ({ classId, className, isTeacher = false, on
         .replace(/[\u0300-\u036f]/g, '')
         .replace(/[^a-zA-Z0-9.-]/g, '_');
       const path = `curriculum/${classId}/${Date.now()}_${safeFileName}`;
-      const { error: upErr } = await supabase.storage.from('lesson-assets').upload(path, file);
+      const { error: upErr } = await supabase.storage.from('lesson-assets').upload(path, await compressImage(file), { cacheControl: '31536000' });
       if (upErr) throw upErr;
 
       const { data: { publicUrl } } = supabase.storage.from('lesson-assets').getPublicUrl(path);

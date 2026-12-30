@@ -1,3 +1,4 @@
+import { compressImage } from '@/lib/compressImage';
 import { Copy, Check, Image as ImageIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useState } from 'react';
@@ -29,7 +30,7 @@ const ClassBanner = ({ cls, isTeacher, onUpdated }: Props) => {
     setUploading(true);
     try {
       const path = `class-banners/${cls.id}/${Date.now()}_${file.name}`;
-      const { error } = await supabase.storage.from('website-assets').upload(path, file, { upsert: true });
+      const { error } = await supabase.storage.from('website-assets').upload(path, await compressImage(file), { upsert: true });
       if (error) throw error;
       const { data } = supabase.storage.from('website-assets').getPublicUrl(path);
       const { error: uerr } = await (supabase as any).from('classes').update({ banner_url: data.publicUrl }).eq('id', cls.id);

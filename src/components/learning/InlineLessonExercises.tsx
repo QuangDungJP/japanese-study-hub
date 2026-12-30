@@ -1,3 +1,4 @@
+import { notifySubmission } from '@/lib/telegram';
 import { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useLearning } from '@/contexts/LearningContext';
@@ -156,6 +157,7 @@ export const InlineLessonExercises = ({ lessonId, lessonTitle }: InlineLessonExe
       });
 
       if (error) throw error;
+      notifySubmission({ kind: 'exercise', id: exercise.id });
 
       setCompletedExercises(prev => ({ ...prev, [exercise.id]: { score: 1, maxScore: 1 } }));
       addXp(20);

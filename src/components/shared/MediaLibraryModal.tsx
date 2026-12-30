@@ -1,3 +1,4 @@
+import { compressImage } from '@/lib/compressImage';
 import { useState, useEffect } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -179,7 +180,7 @@ export const MediaLibraryModal = ({
     try {
       const fileExt = file.name.split('.').pop();
       const fileName = `media-lib/${Date.now()}-${Math.random().toString(36).substr(2, 7)}.${fileExt}`;
-      const { error } = await supabase.storage.from('lesson-assets').upload(fileName, file);
+      const { error } = await supabase.storage.from('lesson-assets').upload(fileName, await compressImage(file), { cacheControl: '31536000' });
       if (error) throw error;
 
       const { data: { publicUrl } } = supabase.storage.from('lesson-assets').getPublicUrl(fileName);

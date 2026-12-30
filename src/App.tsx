@@ -7,98 +7,109 @@ import { LearningProvider } from "@/contexts/LearningContext";
 import { AuthProvider } from "@/hooks/useAuth";
 import { ThemeProvider } from "@/contexts/ThemeContext";
 import Index from "./pages/Index";
-import About from "./pages/About";
-import CoursesPage from "./pages/CoursesPage";
-import TeachersPage from "./pages/TeachersPage";
-import ZoomPage from "./pages/ZoomPage";
-import Contact from "./pages/Contact";
-import CourseDetail from "./pages/CourseDetail";
-import TeacherDetail from "./pages/TeacherDetail";
-import InstallGuide from "./pages/InstallGuide";
-import PublicExamList from "./pages/public/PublicExamList";
-import PublicExamRunner from "./pages/public/PublicExamRunner";
-import NotFound from "./pages/NotFound";
-import Auth from "./pages/Auth";
-import ForgotPassword from "./pages/ForgotPassword";
-import ResetPassword from "./pages/ResetPassword";
 import LearningLayout from "./components/learning/LearningLayout";
-import Dashboard from "./pages/learn/Dashboard";
-import Reading from "./pages/learn/Reading";
-import Speaking from "./pages/learn/Speaking";
-import Writing from "./pages/learn/Writing";
-import Listening from "./pages/learn/Listening";
-import Vocabulary from "./pages/learn/Vocabulary";
-import Exercises from "./pages/learn/Exercises";
-import Zoom from "./pages/learn/Zoom";
-import Achievements from "./pages/learn/Achievements";
-import Courses from "./pages/learn/Courses";
-import StudentCalendar from "./pages/learn/Calendar";
-import Settings from "./pages/learn/Settings";
-import Profile from "./pages/learn/Profile";
-import MyClasses from "./pages/learn/MyClasses";
-import StudentClassDetail from "./pages/learn/StudentClassDetail";
-import Lessons from "./pages/learn/Lessons";
-import LessonViewer from "./pages/learn/LessonViewer";
-import Exams from "./pages/learn/Exams";
-import ExamRunner from "./pages/learn/ExamRunner";
-import VirtualExamRoom from "./pages/learn/VirtualExamRoom";
-import JLPTExamRunner from "./pages/learn/JLPTExamRunner";
-import { ThiThuRunner } from "./components/thithu/PracticeRunner";
-import StudentNotifications from "./pages/learn/StudentNotifications";
 import AdminLayout from "./pages/admin/AdminLayout";
-import AdminDashboard from "./pages/admin/AdminDashboard";
-import AdminCourses from "./pages/admin/AdminCourses";
-import AdminLessons from "./pages/admin/AdminLessons";
-import AdminVocabulary from "./pages/admin/AdminVocabulary";
-import AdminUsers from "./pages/admin/AdminUsers";
-import AdminSubmissions from "./pages/admin/AdminSubmissions";
-import AdminNotifications from "./pages/admin/AdminNotifications";
-import AdminSettings from "./pages/admin/AdminSettings";
-import AdminBookings from "./pages/admin/AdminBookings";
-import AdminOrders from "./pages/admin/AdminOrders";
-import AdminWebsiteCMS from "./pages/admin/AdminWebsiteCMS";
-import AdminBadges from "./pages/admin/AdminBadges";
-import AdminStore from "./pages/admin/AdminStore";
-import StorePage, { StoreContent } from "./pages/store/StorePage";
-import AdminBlog from "./pages/admin/AdminBlog";
-import AdminContactForm from "./pages/admin/AdminContactForm";
-import AdminFAQ from "./pages/admin/AdminFAQ";
-import AdminFinance from "./pages/admin/AdminFinance";
-import AdminTeachers from "./pages/admin/AdminTeachers";
-import AdminMockExams from "./pages/admin/AdminMockExams";
-import Blog from "./pages/Blog";
-import BlogDetail from "./pages/BlogDetail";
 import TeacherLayout from "./pages/teacher/TeacherLayout";
-import TeacherDashboard from "./pages/teacher/TeacherDashboard";
-import TeacherLessons from "./pages/teacher/TeacherLessons";
-import TeacherClasses from "./pages/teacher/TeacherClasses";
-import TeacherSubmissions from "./pages/teacher/TeacherSubmissions";
-import TeacherZoom from "./pages/teacher/TeacherZoom";
-import TeacherNotifications from "./pages/teacher/TeacherNotifications";
-import TeacherBugReports from "./pages/teacher/TeacherBugReports";
-import TeacherProfile from "./pages/teacher/TeacherProfile";
-import TeacherCalendar from "./pages/teacher/TeacherCalendar";
-import TeacherAttendance from "./pages/teacher/TeacherAttendance";
-import UserGuide from "./pages/UserGuide";
 
-import StudentGuide from "./pages/learn/StudentGuide";
-import TeacherGuide from "./pages/teacher/TeacherGuide";
-import AdminGuide from "./pages/admin/AdminGuide";
-
-import PrivacyPolicy from "./pages/PrivacyPolicy";
-import Terms from "./pages/Terms";
-import EventsPage from "./pages/EventsPage";
-import EventDetailPage from "./pages/EventDetail";
-import AdminEvents from "./pages/admin/AdminEvents";
-import AdminPopups from "./pages/admin/AdminPopups";
 import ScrollToTop from "./components/ScrollToTop";
-import MeetingRoom from "./pages/meeting/MeetingRoom";
 
 import BackgroundMusicPlayer from "./components/shared/BackgroundMusicPlayer";
 import PromotionalPopupModal from "./components/shared/PromotionalPopupModal";
 import { toast } from "sonner";
 
+import { lazy, Suspense } from "react";
+import ErrorBoundary from "@/components/shared/ErrorBoundary";
+import PageLoadingScreen from "@/components/shared/PageLoadingScreen";
+import SeasonalEffects from "@/components/shared/SeasonalEffects";
+
+import { ReloadPrompt } from "./components/shared/ReloadPrompt";
+import { AppInit } from "./components/shared/AppInit";
+import MobileBottomNav from "./components/navigation/MobileBottomNav";
+import PWAInstallPrompt from "./components/shared/PWAInstallPrompt";
+
+const About = lazy(() => import("./pages/About"));
+const CoursesPage = lazy(() => import("./pages/CoursesPage"));
+const TeachersPage = lazy(() => import("./pages/TeachersPage"));
+const ZoomPage = lazy(() => import("./pages/ZoomPage"));
+const Contact = lazy(() => import("./pages/Contact"));
+const CourseDetail = lazy(() => import("./pages/CourseDetail"));
+const TeacherDetail = lazy(() => import("./pages/TeacherDetail"));
+const InstallGuide = lazy(() => import("./pages/InstallGuide"));
+const PublicExamList = lazy(() => import("./pages/public/PublicExamList"));
+const NotFound = lazy(() => import("./pages/NotFound"));
+const Auth = lazy(() => import("./pages/Auth"));
+const ForgotPassword = lazy(() => import("./pages/ForgotPassword"));
+const ResetPassword = lazy(() => import("./pages/ResetPassword"));
+const Dashboard = lazy(() => import("./pages/learn/Dashboard"));
+const Reading = lazy(() => import("./pages/learn/Reading"));
+const Speaking = lazy(() => import("./pages/learn/Speaking"));
+const Writing = lazy(() => import("./pages/learn/Writing"));
+const Listening = lazy(() => import("./pages/learn/Listening"));
+const Vocabulary = lazy(() => import("./pages/learn/Vocabulary"));
+const Exercises = lazy(() => import("./pages/learn/Exercises"));
+const Zoom = lazy(() => import("./pages/learn/Zoom"));
+const Achievements = lazy(() => import("./pages/learn/Achievements"));
+const Courses = lazy(() => import("./pages/learn/Courses"));
+const StudentCalendar = lazy(() => import("./pages/learn/Calendar"));
+const Settings = lazy(() => import("./pages/learn/Settings"));
+const Profile = lazy(() => import("./pages/learn/Profile"));
+const MyClasses = lazy(() => import("./pages/learn/MyClasses"));
+const StudentClassDetail = lazy(() => import("./pages/learn/StudentClassDetail"));
+const Lessons = lazy(() => import("./pages/learn/Lessons"));
+const LessonViewer = lazy(() => import("./pages/learn/LessonViewer"));
+const Exams = lazy(() => import("./pages/learn/Exams"));
+const ExamRunner = lazy(() => import("./pages/learn/ExamRunner"));
+const VirtualExamRoom = lazy(() => import("./pages/learn/VirtualExamRoom"));
+const JLPTExamRunner = lazy(() => import("./pages/learn/JLPTExamRunner"));
+const ThiThuRunner = lazy(() => import("./components/thithu/PracticeRunner").then((m) => ({ default: m.ThiThuRunner })));
+const StudentNotifications = lazy(() => import("./pages/learn/StudentNotifications"));
+const AdminDashboard = lazy(() => import("./pages/admin/AdminDashboard"));
+const AdminCourses = lazy(() => import("./pages/admin/AdminCourses"));
+const AdminLessons = lazy(() => import("./pages/admin/AdminLessons"));
+const AdminVocabulary = lazy(() => import("./pages/admin/AdminVocabulary"));
+const AdminUsers = lazy(() => import("./pages/admin/AdminUsers"));
+const AdminSubmissions = lazy(() => import("./pages/admin/AdminSubmissions"));
+const AdminNotifications = lazy(() => import("./pages/admin/AdminNotifications"));
+const AdminSettings = lazy(() => import("./pages/admin/AdminSettings"));
+const AdminBookings = lazy(() => import("./pages/admin/AdminBookings"));
+const AdminOrders = lazy(() => import("./pages/admin/AdminOrders"));
+const AdminWebsiteCMS = lazy(() => import("./pages/admin/AdminWebsiteCMS"));
+const AdminBadges = lazy(() => import("./pages/admin/AdminBadges"));
+const AdminStore = lazy(() => import("./pages/admin/AdminStore"));
+const StoreContent = lazy(() => import("./pages/store/StorePage").then((m) => ({ default: m.StoreContent })));
+const AdminBlog = lazy(() => import("./pages/admin/AdminBlog"));
+const AdminContactForm = lazy(() => import("./pages/admin/AdminContactForm"));
+const AdminFAQ = lazy(() => import("./pages/admin/AdminFAQ"));
+const AdminFinance = lazy(() => import("./pages/admin/AdminFinance"));
+const AdminTeachers = lazy(() => import("./pages/admin/AdminTeachers"));
+const AdminMockExams = lazy(() => import("./pages/admin/AdminMockExams"));
+const Blog = lazy(() => import("./pages/Blog"));
+const BlogDetail = lazy(() => import("./pages/BlogDetail"));
+const TeacherDashboard = lazy(() => import("./pages/teacher/TeacherDashboard"));
+const TeacherLessons = lazy(() => import("./pages/teacher/TeacherLessons"));
+const TeacherClasses = lazy(() => import("./pages/teacher/TeacherClasses"));
+const TeacherSubmissions = lazy(() => import("./pages/teacher/TeacherSubmissions"));
+const TeacherZoom = lazy(() => import("./pages/teacher/TeacherZoom"));
+const TeacherNotifications = lazy(() => import("./pages/teacher/TeacherNotifications"));
+const TeacherBugReports = lazy(() => import("./pages/teacher/TeacherBugReports"));
+const TeacherProfile = lazy(() => import("./pages/teacher/TeacherProfile"));
+const TeacherCalendar = lazy(() => import("./pages/teacher/TeacherCalendar"));
+const TeacherAttendance = lazy(() => import("./pages/teacher/TeacherAttendance"));
+const UserGuide = lazy(() => import("./pages/UserGuide"));
+const StudentGuide = lazy(() => import("./pages/learn/StudentGuide"));
+const TeacherGuide = lazy(() => import("./pages/teacher/TeacherGuide"));
+const AdminGuide = lazy(() => import("./pages/admin/AdminGuide"));
+const PrivacyPolicy = lazy(() => import("./pages/PrivacyPolicy"));
+const Terms = lazy(() => import("./pages/Terms"));
+const EventsPage = lazy(() => import("./pages/EventsPage"));
+const EventDetailPage = lazy(() => import("./pages/EventDetail"));
+const AdminEvents = lazy(() => import("./pages/admin/AdminEvents"));
+const AdminPopups = lazy(() => import("./pages/admin/AdminPopups"));
+const MeetingRoom = lazy(() => import("./pages/meeting/MeetingRoom"));
+
 const queryClient = new QueryClient({
+  // Saves Supabase egress: moving between pages or tabs reuses data fetched in the last minute.
+  defaultOptions: { queries: { staleTime: 60_000, refetchOnWindowFocus: false } },
   queryCache: new QueryCache({
     onError: (error: any) => {
       console.error('Query Error:', error);
@@ -121,15 +132,6 @@ const queryClient = new QueryClient({
   }),
 });
 
-import React, { Suspense } from "react";
-import PageLoadingScreen from "@/components/shared/PageLoadingScreen";
-import SeasonalEffects from "@/components/shared/SeasonalEffects";
-
-import { ReloadPrompt } from "./components/shared/ReloadPrompt";
-import { AppInit } from "./components/shared/AppInit";
-import MobileBottomNav from "./components/navigation/MobileBottomNav";
-import PWAInstallPrompt from "./components/shared/PWAInstallPrompt";
-
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <ThemeProvider>
@@ -142,6 +144,7 @@ const App = () => (
             <Sonner />
             <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
               <ScrollToTop />
+              <ErrorBoundary>
               <Suspense fallback={<PageLoadingScreen text="Đang tải trang..." />}>
                 <Routes>
                 <Route path="/" element={<Index />} />
@@ -247,6 +250,7 @@ const App = () => (
               <Route path="*" element={<NotFound />} />
             </Routes>
               </Suspense>
+              </ErrorBoundary>
             <PromotionalPopupModal />
             <BackgroundMusicPlayer />
             <ReloadPrompt />

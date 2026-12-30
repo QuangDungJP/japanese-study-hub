@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
@@ -103,6 +102,8 @@ interface Exam {
     accepted_answers?: string[];
     explanation?: string;
     points?: number;
+    image_url?: string;
+    audio_url?: string;
   }>;
 }
 
@@ -242,6 +243,15 @@ const MyClasses = () => {
     try {
       setSubmittingAbsence(true);
 
+      const { error } = await supabase.from('attendance').insert({
+        class_id: selectedClass.id,
+        student_id: user.id,
+        session_date: selectedSessionToAbsence.session_date,
+        status: 'excused',
+        notes: `Báo vắng: ${absenceReason.trim() || 'Có việc bận cá nhân'}`
+      });
+      if (error) throw error;
+
       await sendAbsenceNotification({
         studentName: user.user_metadata?.full_name || user.email || 'Học viên',
         studentEmail: user.email,
@@ -249,14 +259,6 @@ const MyClasses = () => {
         sessionDate: selectedSessionToAbsence.session_date,
         reason: absenceReason.trim() || 'Có việc bận cá nhân',
         teacherId: selectedClass.teacher_id
-      });
-
-      await supabase.from('attendance').insert({
-        class_id: selectedClass.id,
-        student_id: user.id,
-        session_date: selectedSessionToAbsence.session_date,
-        status: 'excused',
-        notes: `Báo vắng: ${absenceReason.trim() || 'Có việc bận cá nhân'}`
       });
 
       toast({

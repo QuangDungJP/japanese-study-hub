@@ -1,3 +1,4 @@
+import { compressImage } from '@/lib/compressImage';
 import { useState, useEffect } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -94,7 +95,7 @@ const AssignmentComposer = ({ open, onOpenChange, classId, topics, initial, onSa
   const uploadFile = async (file: File) => {
     try {
       const path = `${classId}/${Date.now()}_${file.name}`;
-      const { error } = await supabase.storage.from('class-assignments').upload(path, file);
+      const { error } = await supabase.storage.from('class-assignments').upload(path, await compressImage(file), { cacheControl: '31536000' });
       if (error) throw error;
       const { data } = supabase.storage.from('class-assignments').getPublicUrl(path);
       setAttachments(a => [...a, { kind: 'file', url: data.publicUrl, name: file.name }]);

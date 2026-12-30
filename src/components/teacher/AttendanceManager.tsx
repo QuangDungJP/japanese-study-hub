@@ -279,9 +279,9 @@ const AttendanceManager = ({ initialStatusFilter = 'all' }: AttendanceManagerPro
         // Auto-award XP & update streak for attending students
         if (!record.existing_id || (record.existing_id && record.original_status !== 'present' && record.original_status !== 'late')) {
           if (record.status === 'present') {
-            await awardUserXpAndStreak(record.student_id, 20, 'attendance_present');
+            await awardUserXpAndStreak(record.student_id, 20, 'attendance_present').catch(e => console.error('Failed to award attendance XP:', e));
           } else if (record.status === 'late') {
-            await awardUserXpAndStreak(record.student_id, 10, 'attendance_late');
+            await awardUserXpAndStreak(record.student_id, 10, 'attendance_late').catch(e => console.error('Failed to award attendance XP:', e));
           }
         }
       }

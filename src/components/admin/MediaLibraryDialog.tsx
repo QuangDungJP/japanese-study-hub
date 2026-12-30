@@ -1,3 +1,4 @@
+import { compressImage } from '@/lib/compressImage';
 import { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
@@ -87,7 +88,7 @@ export default function MediaLibraryDialog({
       const ext = (file.name.split('.').pop() || 'bin').toLowerCase();
       const fileName = `uploads/${Date.now()}-${Math.random().toString(36).substring(2, 7)}.${ext}`;
 
-      const { error: upErr } = await supabase.storage.from('lesson-assets').upload(fileName, file);
+      const { error: upErr } = await supabase.storage.from('lesson-assets').upload(fileName, await compressImage(file), { cacheControl: '31536000' });
       if (upErr) throw upErr;
 
       const { data: { publicUrl } } = supabase.storage.from('lesson-assets').getPublicUrl(fileName);

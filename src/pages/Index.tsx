@@ -452,13 +452,13 @@ const Index = () => {
   const { data: blogPosts = [] } = useQuery({
     queryKey: ['homepage-blogs', blogHomeSettings],
     queryFn: async () => {
-      const query = supabase.from('blog_posts').select('*').eq('is_published', true);
+      const query = supabase.from('blog_posts').select('id, title, title_vi, slug, excerpt, excerpt_vi, thumbnail_url, category, published_at, view_count').eq('is_published', true);
 
       const targetIds = [...(blogHomeSettings?.pinned_ids || []), ...(blogHomeSettings?.home_ids || [])];
       if (targetIds.length > 0) {
         const { data: pinnedData } = await supabase
           .from('blog_posts')
-          .select('*')
+          .select('id, title, title_vi, slug, excerpt, excerpt_vi, thumbnail_url, category, published_at, view_count')
           .in('id', targetIds)
           .eq('is_published', true);
 

@@ -1,3 +1,4 @@
+import { compressImage } from '@/lib/compressImage';
 import { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
@@ -181,7 +182,7 @@ const TeacherClassDetail = () => {
     setUploading(true);
     try {
       const path = `${id}/${Date.now()}_${file.name}`;
-      const { error } = await supabase.storage.from('class-assignments').upload(path, file);
+      const { error } = await supabase.storage.from('class-assignments').upload(path, await compressImage(file), { cacheControl: '31536000' });
       if (error) throw error;
       const { data } = supabase.storage.from('class-assignments').getPublicUrl(path);
       setAForm(f => ({ ...f, file_url: data.publicUrl }));

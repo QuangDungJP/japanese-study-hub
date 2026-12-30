@@ -9,7 +9,12 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
   try {
-    const { messages } = await req.json();
+    // Public endpoint: accept only short user/assistant turns so callers cannot inject system prompts or burn credits.
+    const body = await req.json();
+    const messages = (Array.isArray(body.messages) ? body.messages : [])
+      .filter((m: any) => ["user", "assistant"].includes(m?.role) && typeof m.content === "string")
+      .slice(-20)
+      .map((m: any) => ({ role: m.role, content: m.content.slice(0, 2000) }));
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY not configured");
 

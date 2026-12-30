@@ -157,21 +157,10 @@ export const AvatarFrameCustomizer = () => {
 
     setBuying(frame.code);
     try {
-      const newXp = userXp - frame.priceXp;
-      await (supabase as any).from('user_progress')
-        .update({ total_xp: newXp, updated_at: new Date().toISOString() })
-        .eq('user_id', user.id);
-
-      const { error } = await (supabase as any).from('user_inventory').insert({
-        user_id: user.id,
-        item_id: frame.itemId,
-        item_code: frame.code,
-        purchased_with: 'xp',
-        amount_paid: frame.priceXp,
-      });
+      const { data, error } = await (supabase as any).rpc('purchase_store_item_xp', { p_item_id: frame.itemId });
       if (error) throw error;
 
-      setUserXp(newXp);
+      setUserXp(data.balance);
       setFrames(prev => prev.map(f => (f.code === frame.code ? { ...f, owned: true } : f)));
       toast({ title: '🎉 Mua thành công!', description: `Đã mở khóa ${frame.name}. Bấm "Kích hoạt" để trang bị.` });
     } catch (err: any) {

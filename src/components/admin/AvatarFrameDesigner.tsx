@@ -1,3 +1,4 @@
+import { compressImage } from '@/lib/compressImage';
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -113,7 +114,7 @@ export const AvatarFrameDesigner = () => {
     try {
       const ext = (file.name.split('.').pop() || 'png').toLowerCase();
       const path = `avatar-frames/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
-      const { error } = await supabase.storage.from('lesson-assets').upload(path, file);
+      const { error } = await supabase.storage.from('lesson-assets').upload(path, await compressImage(file), { cacheControl: '31536000' });
       if (error) throw error;
       const { data: { publicUrl } } = supabase.storage.from('lesson-assets').getPublicUrl(path);
       if (target === 'overlay') set({ overlayImage: publicUrl });

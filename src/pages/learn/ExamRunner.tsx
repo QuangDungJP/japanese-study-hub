@@ -1,4 +1,5 @@
-// @ts-nocheck
+import { compressImage } from '@/lib/compressImage';
+import { notifySubmission } from '@/lib/telegram';
 import { useEffect, useMemo, useState, useRef, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -579,7 +580,7 @@ const ExamRunner = () => {
               score: disp.score,
               total: disp.total,
               status: latestSub.status,
-              submittedAnswers: latestSub.answers || [],
+              submittedAnswers: (latestSub.answers as any[]) || [],
             });
             setLoading(false);
             return;
@@ -681,6 +682,7 @@ const ExamRunner = () => {
       return;
     }
 
+    notifySubmission({ kind: 'exam', id: attemptId });
     setResult({ score: scoreData.display, total: scoreData.outOf, status, submittedAnswers: answersArr });
     setSubmitting(false);
 
@@ -704,7 +706,7 @@ const ExamRunner = () => {
     try {
       const ext = (file.name.split(".").pop() || "bin").toLowerCase();
       const path = `exam-submissions/${user.id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
-      const { error: upErr } = await supabase.storage.from("lesson-assets").upload(path, file);
+      const { error: upErr } = await supabase.storage.from("lesson-assets").upload(path, await compressImage(file), { cacheControl: '31536000' });
       if (upErr) throw upErr;
       const { data: { publicUrl } } = supabase.storage.from("lesson-assets").getPublicUrl(path);
       setAttachment({ url: publicUrl, name: file.name });

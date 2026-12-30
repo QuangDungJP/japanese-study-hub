@@ -15,7 +15,13 @@ export interface GradedBreakdownItem {
 const LETTERS = ["A", "B", "C", "D", "E", "F", "G", "H"];
 
 export function isSystemConfigQuestion(q: any): boolean {
-  return !q || q?.type === "system_config" || q?.id === "scoring_rules_config";
+  return !q || q?.type === "system_config" || q?.type === "pool_config" || q?.id === "scoring_rules_config";
+}
+
+/** exam_category is often "written", so take whichever column really holds N1–N5. */
+export function examLevel(exam: any, fallback = "N4"): string {
+  const found = [exam?.level, exam?.exam_category].map((v) => String(v ?? "").toUpperCase()).find((v) => /^N[1-5]$/.test(v));
+  return found ?? fallback;
 }
 
 export function isAnswerProvided(val: any): boolean {
@@ -338,7 +344,6 @@ export function extractSubQuestionAnswer(
   // 1. Check direct flat keys first (used during live exam taking or flat object saves)
   // Supports formats:
   // - "q_X_sub_Y", "X_sub_Y", "X_Y", "X.Y"
-  // - 1-based variants: "q_X_sub_Y+1", "X+1_Y", "X+1_Y+1", "X+1.Y+1"
   // - ID-based: sq.id, "qKey_sub_Y", "qKey_Y"
   const flatKeys = [
     sqId,
@@ -348,12 +353,6 @@ export function extractSubQuestionAnswer(
     `${origIdx}_sub_${sIdx}`,
     `${origIdx}_${sIdx}`,
     `${origIdx}.${sIdx}`,
-    `q_${origIdx + 1}_sub_${sIdx}`,
-    `${origIdx + 1}_sub_${sIdx}`,
-    `${origIdx + 1}_${sIdx}`,
-    `${origIdx + 1}.${sIdx + 1}`,
-    `${origIdx + 1}_sub_${sIdx + 1}`,
-    `${origIdx + 1}_${sIdx + 1}`,
   ].filter(Boolean);
 
   for (const key of flatKeys) {
@@ -368,15 +367,12 @@ export function extractSubQuestionAnswer(
     return rawAnswers[sqText];
   }
 
-  // 2. Check container at `rawAnswers[origIdx]` or `rawAnswers[qKey]` or `rawAnswers[origIdx + 1]`
+  // 2. Check container at `rawAnswers[origIdx]` or `rawAnswers[qKey]`
   const containerCandidates = [
     Array.isArray(rawAnswers) ? rawAnswers[origIdx] : undefined,
     rawAnswers[origIdx],
     rawAnswers[String(origIdx)],
     rawAnswers[qKey],
-    Array.isArray(rawAnswers) ? rawAnswers[origIdx + 1] : undefined,
-    rawAnswers[origIdx + 1],
-    rawAnswers[String(origIdx + 1)],
   ];
 
   for (const container of containerCandidates) {
@@ -820,4 +816,66 @@ export function buildQuestionBreakdown(
   });
 
   return breakdown;
+}
+
+/**
+ * JLPT mock scoring. `answers` is keyed by position among gradable questions, `${i}_${sub}` inside passages.
+ * The saved score comes from private.grade_exam in the database, which must follow the same rules.
+ */
+export function gradeJlptExam(exam: any, answers: Record<string, any>) {
+  const questions = (exam.questions || []).filter((q: any) => !isSystemConfigQuestion(q));
+  const config = (exam.questions || []).find((q: any) => q?.type === "system_config")?.config;
+  const passMin = config?.section_pass || {};
+  const isVocab = (q: any) => q.skill === "vocabulary" || q.skill === "kanji" || (!q.skill && !q.audio_url);
+  const anyVocab = questions.some(isVocab);
+  const sum = { vocab: [0, 0], reading: [0, 0], listening: [0, 0] };
+  const items: any[] = [];
+
+  const answersArr = questions.map((q: any, i: number) => {
+    const section =
+      !anyVocab || isVocab(q) ? sum.vocab
+      : q.skill === "reading" || q.skill === "grammar" ? sum.reading
+      : q.skill === "listening" || (q.audio_url && q.skill !== "kaiwa") ? sum.listening
+      : null;
+    const grade = (item: any, answer: any) => {
+      const correct = gradeSingleItem(item, answer);
+      const pts = Number(item.points ?? 5);
+      items.push({ level: item.jlpt_level || q.jlpt_level || exam.level || "N4", skill: item.skill || q.skill, correct });
+      if (section) {
+        section[1] += pts;
+        if (correct) section[0] += pts;
+      }
+      return answer ?? null;
+    };
+    return q.is_passage && q.sub_questions?.length
+      ? q.sub_questions.map((sq: any, s: number) => grade(sq, answers[`${i}_${s}`]))
+      : grade(q, answers[i]);
+  });
+
+  const { vocab, reading, listening } = sum;
+  const level = examLevel(exam);
+  const knowledge = (vocab[0] + reading[0]) / Math.max(1, vocab[1] + reading[1]);
+  const part = (ratio: number, max: number, min: number, name: string) => {
+    const score = Math.round(ratio * max);
+    return { score, max, passed: score >= min, min, name };
+  };
+  const breakdown: any =
+    level === "N4" || level === "N5"
+      ? { knowledge: part(knowledge, 120, passMin.combined || 38, "Kiến thức NN & Đọc hiểu") }
+      : {
+          vocab: part(vocab[0] / Math.max(1, vocab[1]), 60, passMin.language || 19, "Từ vựng/Ngữ pháp"),
+          reading: part(reading[0] / Math.max(1, reading[1]), 60, passMin.reading || 19, "Đọc hiểu"),
+        };
+  breakdown.listening = part(listening[1] ? listening[0] / listening[1] : knowledge, 60, passMin.listening || 19, "Nghe hiểu");
+
+  const sections: any[] = Object.values(breakdown);
+  const totalScore = sections.reduce((t, x) => t + x.score, 0);
+  const passed = sections.every((x) => x.passed) && totalScore >= (exam.passing_score || 90);
+
+  const kaiwa = questions.filter((q: any) => q.skill === "kaiwa" || q.type === "audio_record");
+  if (kaiwa.length > 0) {
+    breakdown.kaiwa = { score: "Pending", max: kaiwa.reduce((t: number, q: any) => t + (q.points || 10), 0), passed: true, min: 0, name: "Giao tiếp (Kaiwa)" };
+  }
+  const predictedScore = Math.min(180, Math.max(0, Math.round(totalScore * (config?.difficulty_factor || 1))));
+  return { answersArr, totalScore, passed, breakdown, predictedScore, level, items };
 }

@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -110,7 +109,7 @@ export default function AdminExamEditor({ exam, onClose, onSaved }: { exam: any,
 
   const saveToBank = async (q: Question) => {
     try {
-      const { error } = await supabase.from('question_bank').insert({
+      const { error } = await (supabase as any).from('question_bank').insert({
         type: q.type,
         skill: q.skill,
         text: q.text,

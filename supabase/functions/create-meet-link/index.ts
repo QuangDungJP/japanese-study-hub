@@ -1,11 +1,5 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
-};
+import { corsHeaders, json, requireRole, STAFF_ROLES } from "../_shared/auth.ts";
 
 interface CreateMeetRequest {
   booking_id: string;
@@ -22,11 +16,10 @@ serve(async (req) => {
   }
 
   try {
-    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-    const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const caller = await requireRole(req, STAFF_ROLES);
+    if (caller instanceof Response) return caller;
+    const supabase = caller.admin;
     const googleServiceAccountKey = Deno.env.get("GOOGLE_SERVICE_ACCOUNT_KEY");
-
-    const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
     const { booking_id, title, start_time, end_time, attendees } =
       (await req.json()) as CreateMeetRequest;
@@ -36,6 +29,12 @@ serve(async (req) => {
         JSON.stringify({ error: "Missing required fields" }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
+    }
+
+    const { data: booking } = await supabase.from("bookings").select("teacher_id, user_id, booking_date, booking_time").eq("id", booking_id).maybeSingle();
+    if (!booking) return json({ error: "Không tìm thấy lịch hẹn" }, 404);
+    if (booking.teacher_id !== caller.user.id && !caller.roles.includes("admin")) {
+      return json({ error: "Lịch hẹn này không thuộc về bạn" }, 403);
     }
 
     // Check if Google Service Account is configured
@@ -208,12 +207,6 @@ serve(async (req) => {
       .eq("id", booking_id);
 
     // Send notification to user
-    const { data: booking } = await supabase
-      .from("bookings")
-      .select("user_id, booking_date, booking_time")
-      .eq("id", booking_id)
-      .single();
-
     if (booking) {
       await supabase.from("notifications").insert({
         user_id: booking.user_id,

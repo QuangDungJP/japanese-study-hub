@@ -120,17 +120,8 @@ export function StoreContent() {
 
     setPurchasing(true);
     try {
-      // NOTE: We no longer deduct from user_progress.total_xp (which is Lifetime XP used for Ranking/Badges).
-      // Instead, we just record the purchase in user_inventory with amount_paid.
-      // The available XP is dynamically calculated on load (Lifetime XP - Spent XP).
-      
-      await (supabase as any).from('user_inventory').insert({
-        user_id: user.id,
-        item_id: item.id,
-        item_code: item.code,
-        purchased_with: 'xp',
-        amount_paid: item.price_xp,
-      });
+      const { error } = await (supabase as any).rpc('purchase_store_item_xp', { p_item_id: item.id });
+      if (error) throw error;
 
       if (item.category === 'music' && item.audio_url) {
         await (supabase as any).from('music_tracks').insert({

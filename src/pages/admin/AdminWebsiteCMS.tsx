@@ -1,3 +1,4 @@
+import { compressImage } from '@/lib/compressImage';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
@@ -537,7 +538,7 @@ const AdminWebsiteCMS = () => {
 
       const { error: uploadError } = await supabase.storage
         .from('website-assets')
-        .upload(filePath, file);
+        .upload(filePath, await compressImage(file), { cacheControl: '31536000' });
 
       if (uploadError) throw uploadError;
 
@@ -584,7 +585,7 @@ const AdminWebsiteCMS = () => {
 
       const { error: uploadError } = await supabase.storage
         .from('website-assets')
-        .upload(filePath, file);
+        .upload(filePath, await compressImage(file), { cacheControl: '31536000' });
 
       if (uploadError) throw uploadError;
 
@@ -622,7 +623,7 @@ const AdminWebsiteCMS = () => {
 
       const { error: uploadError } = await supabase.storage
         .from('website-assets')
-        .upload(filePath, file, { upsert: true });
+        .upload(filePath, await compressImage(file), { upsert: true });
 
       if (uploadError) throw uploadError;
 

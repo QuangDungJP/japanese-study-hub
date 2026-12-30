@@ -1,3 +1,4 @@
+import { EXAM_LIST_COLUMNS } from '@/lib/examColumns';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
@@ -21,7 +22,7 @@ const LearnerExams = () => {
         .from('class_students').select('class_id').eq('student_id', user.id);
       const classIds = (cs || []).map((r: any) => r.class_id);
       const sb: any = supabase;
-      const examQuery = sb.from('exams').select('*').eq('is_published', true).order('exam_date', { ascending: true });
+      const examQuery = sb.from('exams').select(EXAM_LIST_COLUMNS).eq('is_published', true).order('exam_date', { ascending: true });
       // If user has no classes, show only exams without class_id
       const { data: examData } = classIds.length > 0
         ? await examQuery.or(`class_id.in.(${classIds.join(',')}),class_id.is.null`)

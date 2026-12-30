@@ -1,3 +1,4 @@
+import { uploadEmbeddedImages } from '@/lib/embeddedImages';
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -60,10 +61,10 @@ const AdminBlog = () => {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('blog_posts')
-        .select('*')
+        .select('id, title, title_vi, slug, excerpt, excerpt_vi, thumbnail_url, category, tags, is_published, published_at, view_count, created_at, updated_at, author_id')
         .order('created_at', { ascending: false });
       if (error) throw error;
-      return data as BlogPost[];
+      return data as unknown as BlogPost[];
     },
   });
 
@@ -131,8 +132,8 @@ const AdminBlog = () => {
         slug,
         excerpt: post.excerpt || null,
         excerpt_vi: post.excerpt_vi || null,
-        content: post.content || null,
-        content_vi: post.content_vi || null,
+        content: post.content ? await uploadEmbeddedImages(post.content) : null,
+        content_vi: post.content_vi ? await uploadEmbeddedImages(post.content_vi) : null,
         thumbnail_url: post.thumbnail_url || null,
         category: post.category || 'general',
         tags: post.tags || [],
@@ -173,7 +174,13 @@ const AdminBlog = () => {
     title.toLowerCase().replace(/[^\w\s-]/g, '').replace(/\s+/g, '-').replace(/-+/g, '-').trim();
 
   const openCreate = () => { setEditPost({ ...emptyPost }); setIsDialogOpen(true); };
-  const openEdit = (post: BlogPost) => { setEditPost({ ...post }); setIsDialogOpen(true); };
+  const openEdit = async (post: BlogPost) => {
+    // The list omits the body; saving without it would erase the article, so do not open the editor on failure.
+    const { data, error } = await supabase.from('blog_posts').select('content, content_vi').eq('id', post.id).single();
+    if (error) { toast({ title: 'Không tải được nội dung bài viết', description: error.message, variant: 'destructive' }); return; }
+    setEditPost({ ...post, ...data });
+    setIsDialogOpen(true);
+  };
 
   const filteredPosts = posts.filter(p => {
     const matchSearch = p.title_vi.toLowerCase().includes(search.toLowerCase()) ||

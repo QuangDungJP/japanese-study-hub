@@ -1,4 +1,4 @@
-import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
+import { corsHeaders, requireRole, STAFF_ROLES } from '../_shared/auth.ts';
 
 const GATEWAY = 'https://ai.gateway.lovable.dev/v1/chat/completions';
 
@@ -25,6 +25,9 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
 
   try {
+    const caller = await requireRole(req, STAFF_ROLES);
+    if (caller instanceof Response) return caller;
+
     const key = Deno.env.get('LOVABLE_API_KEY');
     if (!key) return json({ error: 'Missing LOVABLE_API_KEY' }, 500);
 

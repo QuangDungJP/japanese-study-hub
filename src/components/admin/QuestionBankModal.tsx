@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { useState, useEffect } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -26,7 +25,7 @@ export default function QuestionBankModal({ open, onClose, onSelect }: { open: b
   const fetchQuestions = async () => {
     setLoading(true);
     try {
-      let query = supabase.from('question_bank').select('*').order('created_at', { ascending: false });
+      let query = (supabase as any).from('question_bank').select('*').order('created_at', { ascending: false });
       if (filterSkill !== 'all') query = query.eq('skill', filterSkill);
       if (filterDifficulty !== 'all') query = query.eq('difficulty', filterDifficulty);
       

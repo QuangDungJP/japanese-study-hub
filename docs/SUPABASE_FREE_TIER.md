@@ -12,6 +12,9 @@ Done:
 - Mastery/IRT answer history is kept in localStorage, NOT in the DB.
 - Music is generated in the browser (Web Audio), no storage objects.
 
+- 2026-12-30: photos are re-encoded to WebP before upload (src/lib/compressImage.ts), pasted blog images go to Storage on save
+  (src/lib/embeddedImages.ts), blog and most exam lists no longer download full bodies, dashboards subscribe to fewer tables.
+
 Rules:
 - App uses the REST API (pooled by Supabase). Scripts/psql: use the pooler host (port 6543 transaction mode for serverless).
 - Realtime is published for 14 tables (bookings, class_messages, notifications, class_stream_*, ...). Remove any table the UI

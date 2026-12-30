@@ -1,76 +1,35 @@
-import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.42.0'
+import { corsHeaders, json, requireRole } from "../_shared/auth.ts";
 
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-}
+// Admin accounts are never created here; AdminUsers blocks granting admin as well.
+const ASSIGNABLE_ROLES = ["user", "moderator", "teacher", "senior_teacher"];
 
-serve(async (req) => {
-  if (req.method === 'OPTIONS') {
-    return new Response('ok', { headers: corsHeaders })
-  }
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
   try {
-    const supabaseClient = createClient(
-      Deno.env.get('SUPABASE_URL') ?? '',
-      Deno.env.get('SUPABASE_ANON_KEY') ?? '',
-      { global: { headers: { Authorization: req.headers.get('Authorization')! } } }
-    )
+    const caller = await requireRole(req, ["admin"]);
+    if (caller instanceof Response) return caller;
+    const { admin } = caller;
 
-    // Verify current user is admin (optional safety check)
-    const { data: { user } } = await supabaseClient.auth.getUser()
-    if (!user) throw new Error('Not authenticated')
+    const { email, password, full_name, role = "user" } = await req.json();
+    if (!email || !password || !full_name) return json({ error: "Thiếu email, mật khẩu hoặc họ tên" }, 400);
+    if (!ASSIGNABLE_ROLES.includes(role)) return json({ error: "Vai trò không hợp lệ" }, 400);
 
-    const { email, password, full_name, role } = await req.json()
-
-    // Create admin client to bypass RLS and create user
-    const supabaseAdmin = createClient(
-      Deno.env.get('SUPABASE_URL') ?? '',
-      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
-    )
-
-    // 1. Create user in auth
-    const { data: newAuthUser, error: createUserError } = await supabaseAdmin.auth.admin.createUser({
+    const { data, error } = await admin.auth.admin.createUser({
       email,
       password,
       email_confirm: true,
-      user_metadata: {
-        full_name,
-      }
-    })
+      user_metadata: { full_name },
+    });
+    if (error) return json({ error: error.message }, 400);
 
-    if (createUserError) throw createUserError
-
-    const userId = newAuthUser.user.id
-
-    // 2. Profile is usually created by trigger, but we update full_name just in case
-    await supabaseAdmin
-      .from('profiles')
-      .update({ full_name })
-      .eq('user_id', userId)
-
-    // 3. Assign role
-    if (role && role !== 'user') {
-      await supabaseAdmin
-        .from('user_roles')
-        .insert({ user_id: userId, role })
+    // handle_new_user creates the profile and the default 'user' role.
+    if (role !== "user") {
+      const { error: roleError } = await admin.from("user_roles").insert({ user_id: data.user.id, role });
+      if (roleError) return json({ error: `Đã tạo tài khoản nhưng chưa gán được vai trò: ${roleError.message}` }, 500);
     }
-
-    return new Response(
-      JSON.stringify({ user: newAuthUser.user }),
-      {
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        status: 200,
-      }
-    )
-  } catch (error) {
-    return new Response(
-      JSON.stringify({ error: error.message }),
-      {
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        status: 400,
-      }
-    )
+    return json({ user: { id: data.user.id, email: data.user.email } });
+  } catch (e) {
+    return json({ error: (e as Error).message }, 500);
   }
-})
+});

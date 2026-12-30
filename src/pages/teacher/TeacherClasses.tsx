@@ -1,4 +1,4 @@
-// @ts-nocheck
+import { compressImage } from '@/lib/compressImage';
 import { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
@@ -850,8 +850,9 @@ const TeacherClasses = () => {
       });
 
       toast({
-        title: '✅ Đã gửi thông báo lịch học',
-        description: `Thành công gửi cho ${res.successCount} thành viên trong lớp.`,
+        title: res.failedCount ? 'Có email chưa gửi được' : '✅ Đã gửi thông báo lịch học',
+        description: `Email: ${res.successCount} thành công, ${res.failedCount} lỗi. ${res.details.join(' ')}`,
+        variant: res.failedCount ? 'destructive' : 'default',
       });
     } catch (e: any) {
       toast({ title: 'Lỗi gửi mail', description: e.message, variant: 'destructive' });
@@ -1521,7 +1522,7 @@ const TeacherClasses = () => {
 
       const { error } = await supabase.storage
         .from('lesson-assets')
-        .upload(filePath, file, { upsert: true });
+        .upload(filePath, await compressImage(file), { upsert: true });
 
       if (error) throw error;
 
@@ -3548,7 +3549,8 @@ const TeacherClasses = () => {
                     <p className="text-2xl font-bold">{selectedStudent.progress?.total_xp || 0}</p>
                     <div className="flex items-center gap-1 pt-1">
                       <Button size="sm" variant="outline" className="h-6 text-[10px] px-2 text-emerald-600 font-bold" onClick={async () => {
-                        const res = await adjustUserXpAndStreak({ userId: selectedStudent.student_id, xpDelta: 50 });
+                        const res = await adjustUserXpAndStreak({ userId: selectedStudent.student_id, xpDelta: 50 }).catch(e => { toast({ title: 'Lỗi', description: e.message, variant: 'destructive' }); return null; });
+                        if (!res) return;
                         setSelectedStudent(prev => prev ? {
                           ...prev,
                           progress: prev.progress ? { ...prev.progress, total_xp: res.totalXp, streak: res.streak } : null
@@ -3556,7 +3558,8 @@ const TeacherClasses = () => {
                         toast({ title: 'Đã cộng +50 XP' });
                       }}>+50 XP</Button>
                       <Button size="sm" variant="outline" className="h-6 text-[10px] px-2 text-rose-600 font-bold" onClick={async () => {
-                        const res = await adjustUserXpAndStreak({ userId: selectedStudent.student_id, xpDelta: -50 });
+                        const res = await adjustUserXpAndStreak({ userId: selectedStudent.student_id, xpDelta: -50 }).catch(e => { toast({ title: 'Lỗi', description: e.message, variant: 'destructive' }); return null; });
+                        if (!res) return;
                         setSelectedStudent(prev => prev ? {
                           ...prev,
                           progress: prev.progress ? { ...prev.progress, total_xp: res.totalXp, streak: res.streak } : null
@@ -3578,7 +3581,8 @@ const TeacherClasses = () => {
                     <p className="text-2xl font-bold">{selectedStudent.progress?.streak || 0} ngày</p>
                     <div className="flex items-center gap-1 pt-1">
                       <Button size="sm" variant="outline" className="h-6 text-[10px] px-2 text-orange-600 font-bold" onClick={async () => {
-                        const res = await adjustUserXpAndStreak({ userId: selectedStudent.student_id, streakDelta: 1 });
+                        const res = await adjustUserXpAndStreak({ userId: selectedStudent.student_id, streakDelta: 1 }).catch(e => { toast({ title: 'Lỗi', description: e.message, variant: 'destructive' }); return null; });
+                        if (!res) return;
                         setSelectedStudent(prev => prev ? {
                           ...prev,
                           progress: prev.progress ? { ...prev.progress, total_xp: res.totalXp, streak: res.streak } : null
@@ -3586,7 +3590,8 @@ const TeacherClasses = () => {
                         toast({ title: 'Đã cộng +1 ngày Streak' });
                       }}>+1 Streak</Button>
                       <Button size="sm" variant="outline" className="h-6 text-[10px] px-2 text-rose-600 font-bold" onClick={async () => {
-                        const res = await adjustUserXpAndStreak({ userId: selectedStudent.student_id, streakDelta: -1 });
+                        const res = await adjustUserXpAndStreak({ userId: selectedStudent.student_id, streakDelta: -1 }).catch(e => { toast({ title: 'Lỗi', description: e.message, variant: 'destructive' }); return null; });
+                        if (!res) return;
                         setSelectedStudent(prev => prev ? {
                           ...prev,
                           progress: prev.progress ? { ...prev.progress, total_xp: res.totalXp, streak: res.streak } : null

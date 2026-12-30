@@ -1,28 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useEffect, useState } from 'react';
-import { 
-  BookOpen, 
-  Mic, 
-  PenTool, 
-  Headphones, 
-  Flame,
-  Zap,
-  Target,
-  TrendingUp,
-  Play,
-  Clock,
-  ArrowRight,
-  GraduationCap,
-  Building,
-  Sparkles,
-  Trophy,
-  Video,
-  Calendar as CalendarIcon,
-  Bell,
-  CheckCircle2,
-  Radio,
-  BookMarked,
-  Award
+import {
+  BookOpen, Mic, PenTool, Headphones, Zap, Target, Play, Clock, ArrowRight, Building, Video
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -55,10 +34,10 @@ interface UpcomingLiveSession {
 }
 
 const skills = [
-  { id: 'reading', name: 'Đọc hiểu', icon: BookOpen, color: 'text-blue-600 bg-blue-500/10 border-blue-200', href: '/learn/my-classes', description: 'Luyện đọc bài giảng & bài đọc trong Lớp học' },
-  { id: 'speaking', name: 'Luyện nói', icon: Mic, color: 'text-emerald-600 bg-emerald-500/10 border-emerald-200', href: '/learn/my-classes', description: 'Luyện phản xạ giao tiếp theo giáo trình' },
-  { id: 'writing', name: 'Luyện viết', icon: PenTool, color: 'text-purple-600 bg-purple-500/10 border-purple-200', href: '/learn/my-classes', description: 'Luyện viết câu và làm bài tập nộp cho giáo viên' },
-  { id: 'listening', name: 'Luyện nghe', icon: Headphones, color: 'text-amber-600 bg-amber-500/10 border-amber-200', href: '/learn/my-classes', description: 'Luyện nghe audio & bài tập nghe trực tuyến' },
+  { id: 'reading', name: 'Đọc hiểu', icon: BookOpen },
+  { id: 'speaking', name: 'Luyện nói', icon: Mic },
+  { id: 'writing', name: 'Luyện viết', icon: PenTool },
+  { id: 'listening', name: 'Luyện nghe', icon: Headphones },
 ];
 
 const JapaneseProverbs = [
@@ -76,7 +55,6 @@ const Dashboard = () => {
   const [userName, setUserName] = useState('');
   const [enrolledClassesCount, setEnrolledClassesCount] = useState(0);
   const [nextLiveSession, setNextLiveSession] = useState<UpcomingLiveSession | null>(null);
-  const [unreadNotificationsCount, setUnreadNotificationsCount] = useState(0);
   const [dailyQuote, setDailyQuote] = useState(JapaneseProverbs[0]);
 
   const fetchDashboardData = async () => {
@@ -99,14 +77,6 @@ const Dashboard = () => {
         .eq('status', 'active');
       setEnrolledClassesCount(classCount || 0);
 
-      // 3. Fetch unread notifications count
-      const { count: notifCount } = await supabase
-        .from('notifications')
-        .select('*', { count: 'exact', head: true })
-        .eq('user_id', user.id)
-        .eq('is_read', false);
-      setUnreadNotificationsCount(notifCount || 0);
-
       // 4. Fetch upcoming meeting session (either class session or 1-1 booking)
       const todayStr = new Date().toISOString().split('T')[0];
       
@@ -126,6 +96,7 @@ const Dashboard = () => {
           .select('*, classes(name_vi)')
           .in('class_id', classIds)
           .gte('session_date', todayStr)
+          .neq('status', 'cancelled')
           .order('session_date', { ascending: true })
           .limit(1);
 
@@ -226,10 +197,7 @@ const Dashboard = () => {
     // Supabase Realtime channel
     const channel = supabase
       .channel('public:student-dashboard-live')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'completed_lessons' }, fetchDashboardData)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'user_progress' }, fetchDashboardData)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'class_sessions' }, fetchDashboardData)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications' }, fetchDashboardData)
       .subscribe();
 
     return () => {
@@ -258,21 +226,10 @@ const Dashboard = () => {
         
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-3">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 text-xs font-bold backdrop-blur-md border border-white/20">
-              <Sparkles className="w-3.5 h-3.5 text-yellow-300 animate-pulse" /> TNQDO Japanese Hub · 日本語学習
-              <Badge className="bg-emerald-500 text-white border-0 text-[10px] gap-1 ml-1 font-bold">
-                <Radio className="w-2.5 h-2.5 animate-pulse" /> Realtime
-              </Badge>
-            </div>
-            
             <h1 className="text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight">
               Konnichiwa, {userName || 'Học viên'}! 🌸
             </h1>
             
-            <p className="text-white/90 text-xs sm:text-sm md:text-base max-w-xl font-medium leading-relaxed">
-              Hãy giữ vững ngọn lửa Streak 🔥, tham gia các buổi học trực tuyến và chinh phục mục tiêu JLPT của bạn hôm nay.
-            </p>
-
             {/* Daily Proverb Quote */}
             <div className="inline-flex flex-wrap items-center gap-1.5 sm:gap-2 bg-black/20 backdrop-blur-md p-2 sm:p-2.5 px-3 sm:px-4 rounded-xl border border-white/10 text-xs text-white/90 mt-1">
               <span className="font-bold text-yellow-300 text-xs sm:text-sm">{dailyQuote.kanji}</span>
@@ -298,7 +255,7 @@ const Dashboard = () => {
 
       {/* Dynamic Badges Showcase & Level XP Widget */}
       {user && (
-        <BadgeShowcase userId={user.id} role="student" />
+        <BadgeShowcase userId={user.id} role="student" compact />
       )}
 
       {/* Active Upcoming Meeting Quick Join Alert */}
@@ -338,72 +295,9 @@ const Dashboard = () => {
         </Card>
       )}
 
-      {/* Stats Cards Grid */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6">
-        <Card className="hover:shadow-card-hover transition-all duration-300 border border-orange-500/20 bg-gradient-to-br from-card to-orange-500/5 hover:-translate-y-1">
-          <CardContent className="p-3.5 sm:p-6">
-            <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-4">
-              <div className="p-2 sm:p-3.5 rounded-xl sm:rounded-2xl bg-orange-500/15 text-orange-500 border border-orange-300/40 shadow-inner w-fit">
-                <Flame className="w-5 h-5 sm:w-7 sm:h-7 fill-current animate-bounce" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-orange-600 truncate">Chuỗi Streak</p>
-                <p className="text-xl sm:text-3xl font-extrabold text-foreground mt-0.5">{userProgress.streak} <span className="text-xs sm:text-sm font-normal text-muted-foreground">ngày</span></p>
-                <p className="text-[10px] sm:text-xs text-orange-600 font-semibold mt-0.5 truncate hidden sm:block">🔥 Giữ lửa chăm chỉ!</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="hover:shadow-card-hover transition-all duration-300 border border-amber-500/20 bg-gradient-to-br from-card to-amber-500/5 hover:-translate-y-1">
-          <CardContent className="p-3.5 sm:p-6">
-            <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-4">
-              <div className="p-2 sm:p-3.5 rounded-xl sm:rounded-2xl bg-amber-500/15 text-amber-500 border border-amber-300/40 shadow-inner w-fit">
-                <Zap className="w-5 h-5 sm:w-7 sm:h-7 fill-current text-amber-500" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-amber-600 truncate">Điểm XP</p>
-                <p className="text-xl sm:text-3xl font-extrabold text-foreground mt-0.5">{userProgress.totalXp.toLocaleString()} <span className="text-xs sm:text-sm font-normal text-muted-foreground">XP</span></p>
-                <p className="text-[10px] sm:text-xs text-amber-600 font-semibold mt-0.5 truncate hidden sm:block">⚡ Cấp độ cao hơn</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="hover:shadow-card-hover transition-all duration-300 border border-japanese/20 bg-gradient-to-br from-card to-japanese/5 hover:-translate-y-1">
-          <CardContent className="p-3.5 sm:p-6">
-            <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-4">
-              <div className="p-2 sm:p-3.5 rounded-xl sm:rounded-2xl bg-japanese/15 text-japanese border border-japanese/30 shadow-inner w-fit">
-                <Building className="w-5 h-5 sm:w-7 sm:h-7 text-japanese" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-japanese truncate">Lớp học</p>
-                <p className="text-xl sm:text-3xl font-extrabold text-foreground mt-0.5">{enrolledClassesCount} <span className="text-xs sm:text-sm font-normal text-muted-foreground">lớp</span></p>
-                <p className="text-[10px] sm:text-xs text-japanese font-semibold mt-0.5 truncate hidden sm:block">🏫 Học trực tuyến HD</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="hover:shadow-card-hover transition-all duration-300 border border-purple-500/20 bg-gradient-to-br from-card to-purple-500/5 hover:-translate-y-1">
-          <CardContent className="p-3.5 sm:p-6">
-            <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-4">
-              <div className="p-2 sm:p-3.5 rounded-xl sm:rounded-2xl bg-purple-500/15 text-purple-600 border border-purple-300/40 shadow-inner w-fit">
-                <Trophy className="w-5 h-5 sm:w-7 sm:h-7 text-purple-600" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-purple-600 truncate">Bài học xong</p>
-                <p className="text-xl sm:text-3xl font-extrabold text-foreground mt-0.5">{userProgress.lessonsCompleted} <span className="text-xs sm:text-sm font-normal text-muted-foreground">bài</span></p>
-                <p className="text-[10px] sm:text-xs text-purple-600 font-semibold mt-0.5 truncate hidden sm:block">🎯 Mục tiêu JLPT</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
       {/* Daily XP Goal & Quick Navigation Bar */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <Card className="lg:col-span-2 border border-amber-500/25 bg-gradient-to-br from-card via-amber-500/5 to-card shadow-soft relative overflow-hidden">
+      <div>
+        <Card className="border border-amber-500/25 bg-gradient-to-br from-card via-amber-500/5 to-card shadow-soft relative overflow-hidden">
           <CardContent className="p-6 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="space-y-1">
@@ -459,74 +353,26 @@ const Dashboard = () => {
           </CardContent>
         </Card>
 
-        {/* Quick Hub Action Shortcuts */}
-        <Card className="border-border shadow-soft">
-          <CardHeader className="pb-3">
-            <CardTitle className="text-base font-bold flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-japanese" /> Truy cập nhanh
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="grid grid-cols-2 gap-2 text-xs font-semibold">
-            <Button variant="outline" size="sm" asChild className="justify-start gap-2 h-10 font-bold">
-              <Link to="/learn/my-classes"><Building className="w-4 h-4 text-japanese" /> Lớp của tôi</Link>
-            </Button>
-            <Button variant="outline" size="sm" asChild className="justify-start gap-2 h-10 font-bold">
-              <Link to="/learn/zoom"><Video className="w-4 h-4 text-green-600" /> Zoom / Meet</Link>
-            </Button>
-            <Button variant="outline" size="sm" asChild className="justify-start gap-2 h-10 font-bold">
-              <Link to="/learn/calendar"><CalendarIcon className="w-4 h-4 text-blue-600" /> Lịch học</Link>
-            </Button>
-            <Button variant="outline" size="sm" asChild className="justify-start gap-2 h-10 font-bold">
-              <Link to="/learn/achievements"><Award className="w-4 h-4 text-amber-500" /> Thành tích</Link>
-            </Button>
-            <Button variant="outline" size="sm" asChild className="justify-start gap-2 h-10 font-bold col-span-2">
-              <Link to="/learn/notifications">
-                <Bell className="w-4 h-4 text-purple-600" /> Thông báo từ Giảng viên
-                {unreadNotificationsCount > 0 && (
-                  <Badge className="bg-red-500 text-white ml-auto text-[10px] px-1.5 py-0">{unreadNotificationsCount}</Badge>
-                )}
-              </Link>
-            </Button>
-          </CardContent>
-        </Card>
       </div>
 
-      {/* 4 Skills Practice Grid */}
-      <div>
-        <h2 className="text-xl sm:text-2xl font-extrabold text-foreground mb-4 tracking-tight">4 Kỹ năng Tiếng Nhật</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6">
+      {/* Skill progress */}
+      <Card>
+        <CardHeader className="pb-3"><CardTitle className="text-lg font-bold">Tiến độ 4 kỹ năng</CardTitle></CardHeader>
+        <CardContent className="grid gap-4 sm:grid-cols-2">
           {skills.map((skill) => (
-            <Link
-              key={skill.id}
-              to={skill.href}
-              className="group bg-card rounded-2xl p-4 sm:p-6 border border-border/80 shadow-soft hover:shadow-card-hover transition-all duration-300 hover:-translate-y-1 flex flex-col justify-between"
-            >
-              <div>
-                <div className={`p-3 sm:p-3.5 rounded-2xl border ${skill.color} inline-block mb-3 sm:mb-4`}>
-                  <skill.icon className="w-5 h-5 sm:w-6 sm:h-6" />
+            <div key={skill.id} className="flex items-center gap-3">
+              <skill.icon className="h-5 w-5 shrink-0 text-muted-foreground" />
+              <div className="flex-1 space-y-1">
+                <div className="flex justify-between text-sm">
+                  <span className="font-medium text-foreground">{skill.name}</span>
+                  <span className="tabular-nums text-muted-foreground">{skillProgress[skill.id] || 0}%</span>
                 </div>
-                <h3 className="font-bold text-foreground text-base sm:text-lg mb-1 group-hover:text-japanese transition-colors">{skill.name}</h3>
-                <p className="text-xs text-muted-foreground mb-3 sm:mb-4 line-clamp-2 leading-relaxed">{skill.description}</p>
+                <Progress value={skillProgress[skill.id] || 0} aria-label={skill.name} className="h-2" />
               </div>
-
-              <div className="space-y-3 pt-3 border-t">
-                <div className="flex items-center gap-2">
-                  <div className="flex-1 h-2 bg-muted rounded-full overflow-hidden">
-                    <div 
-                      className={`h-full ${skill.color.split(' ')[0].replace('text-', 'bg-')} rounded-full transition-all duration-500`}
-                      style={{ width: `${skillProgress[skill.id] || 0}%` }}
-                    />
-                  </div>
-                  <span className="text-xs font-bold text-muted-foreground">{skillProgress[skill.id] || 0}%</span>
-                </div>
-                <span className="flex items-center gap-1 text-xs font-bold text-japanese group-hover:translate-x-1 transition-transform">
-                  Học bài ngay <ArrowRight className="w-3.5 h-3.5" />
-                </span>
-              </div>
-            </Link>
+            </div>
           ))}
-        </div>
-      </div>
+        </CardContent>
+      </Card>
 
       {/* Mock Exam History */}
       <div className="space-y-4 pt-4">

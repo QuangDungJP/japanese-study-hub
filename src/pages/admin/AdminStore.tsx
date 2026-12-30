@@ -1,3 +1,4 @@
+import { compressImage } from '@/lib/compressImage';
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -141,7 +142,7 @@ export default function AdminStore() {
     try {
       const ext = (file.name.split('.').pop() || 'bin').toLowerCase();
       const path = `store/${Date.now()}-${Math.random().toString(36).substring(2, 7)}.${ext}`;
-      const { error: upErr } = await supabase.storage.from('lesson-assets').upload(path, file);
+      const { error: upErr } = await supabase.storage.from('lesson-assets').upload(path, await compressImage(file), { cacheControl: '31536000' });
       if (upErr) throw upErr;
 
       const { data: { publicUrl } } = supabase.storage.from('lesson-assets').getPublicUrl(path);

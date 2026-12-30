@@ -2,7 +2,7 @@ import React, { createContext, useContext, useState, useEffect, ReactNode } from
 import { Language, UserProgress } from '@/types/learning';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
-import { awardUserXpAndStreak, getYesterdayDateString } from '@/lib/xpStreakService';
+import { awardUserXpAndStreak } from '@/lib/xpStreakService';
 
 interface LearningContextType {
   currentLanguage: Language;
@@ -44,7 +44,6 @@ export const LearningProvider = ({ children }: { children: ReactNode }) => {
 
       try {
         const todayStr = new Date().toISOString().slice(0, 10);
-        const yesterdayStr = getYesterdayDateString();
 
         // ── Chạy song song tất cả queries ban đầu ──────────────────────────────────
         const [
@@ -52,15 +51,11 @@ export const LearningProvider = ({ children }: { children: ReactNode }) => {
           { data: lessonsData },
           { data: profileData },
           { data: existingCheckin },
-          { data: allBadges },
-          { data: userBadgesData },
         ] = await Promise.all([
           supabase.from('user_progress').select('*').eq('user_id', user.id).maybeSingle(),
           supabase.from('completed_lessons').select('lesson_id').eq('user_id', user.id),
           supabase.from('profiles').select('current_language').eq('user_id', user.id).maybeSingle(),
           supabase.from('daily_checkins').select('id').eq('user_id', user.id).eq('checkin_date', todayStr).maybeSingle(),
-          supabase.from('badges').select('*').eq('is_active', true),
-          supabase.from('user_badges').select('badge_id').eq('user_id', user.id),
         ]);
 
         // Áp dụng kết quả
@@ -83,78 +78,17 @@ export const LearningProvider = ({ children }: { children: ReactNode }) => {
           setCurrentLanguage(profileData.current_language as Language);
         }
 
-        // ── Daily Check-in (+10 XP) ────────────────────────────────────────────────
-        let updatedXp = progressData?.total_xp || 0;
-        let updatedStreak = progressData?.streak || 0;
-        const lastDate = progressData?.last_activity_date;
-
+        // ── Daily check-in: the database adds the XP, updates the streak and unlocks badges ──
         if (!existingCheckin) {
-          let newStreak = updatedStreak;
-          if (lastDate === todayStr) {
-            newStreak = Math.max(1, updatedStreak);
-          } else if (lastDate === yesterdayStr) {
-            newStreak = updatedStreak + 1;
-          } else {
-            newStreak = 1; // Resets to 1 if missed days
-          }
-
-          const checkinXp = 10;
-          updatedXp += checkinXp;
-          updatedStreak = newStreak;
-
-          // Chạy song song insert check-in & update progress
-          await Promise.all([
-            supabase.from('daily_checkins').insert({
-              user_id: user.id,
-              checkin_date: todayStr,
-              xp_earned: checkinXp,
-              streak: newStreak,
-            }),
-            supabase.from('user_progress').upsert({
-              user_id: user.id,
-              total_xp: updatedXp,
-              streak: newStreak,
-              last_activity_date: todayStr,
-              updated_at: new Date().toISOString(),
-            }),
-          ]);
-
-          setUserProgress(prev => ({
-            ...prev,
-            totalXp: updatedXp,
-            streak: updatedStreak,
-          }));
-        }
-
-        // ── Auto Badge Unlocker (chạy song song tất cả badge inserts) ─────────────
-        const unlockedBadgeIds = new Set((userBadgesData || []).map(b => b.badge_id));
-
-        if (allBadges) {
-          const badgeInserts: Promise<any>[] = [];
-          for (const b of allBadges) {
-            if (unlockedBadgeIds.has(b.id)) continue;
-            let conditionMet = false;
-            if (b.req_type === 'total_xp' && updatedXp >= b.req_value) conditionMet = true;
-            if (b.req_type === 'streak_days' && updatedStreak >= b.req_value) conditionMet = true;
-            if (b.req_type === 'lessons_completed' && (progressData?.lessons_completed || 0) >= b.req_value) conditionMet = true;
-
-            if (conditionMet) {
-              badgeInserts.push(
-                supabase.from('user_badges').insert({
-                  user_id: user.id,
-                  badge_id: b.id,
-                  unlocked_by: 'system',
-                }) as any
-              );
-              if (b.bonus_xp > 0) updatedXp += b.bonus_xp;
-            }
-          }
-          if (badgeInserts.length > 0) {
-            await Promise.all(badgeInserts);
-            // Cập nhật XP một lần nếu có badge bonus
-            if (updatedXp > (progressData?.total_xp || 0)) {
-              await supabase.from('user_progress').update({ total_xp: updatedXp }).eq('user_id', user.id);
-            }
+          await supabase.from('daily_checkins').insert({ user_id: user.id, checkin_date: todayStr });
+          const { data: fresh } = await supabase.from('user_progress').select('total_xp, streak, daily_progress').eq('user_id', user.id).maybeSingle();
+          if (fresh) {
+            setUserProgress(prev => ({
+              ...prev,
+              totalXp: fresh.total_xp || 0,
+              streak: fresh.streak || 0,
+              dailyProgress: fresh.daily_progress || 0,
+            }));
           }
         }
       } catch (error) {

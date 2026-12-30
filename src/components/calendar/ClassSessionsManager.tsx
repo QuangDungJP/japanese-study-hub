@@ -390,7 +390,7 @@ export const ClassSessionsManager = ({ classId, className, canEdit = false }: Pr
   const weekdayLabels = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
 
   // Helper render status badge
-  const renderStatusBadge = (status: string) => {
+  const renderStatusBadge = (status: string, sessionDate: string) => {
     switch (status) {
       case 'makeup':
         return <Badge className="bg-purple-500/15 text-purple-700 dark:text-purple-300 border-purple-400/40 font-bold">Học bù</Badge>;
@@ -400,7 +400,9 @@ export const ClassSessionsManager = ({ classId, className, canEdit = false }: Pr
         return <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-400/40">Hoàn thành</Badge>;
       case 'scheduled':
       default:
-        return <Badge variant="outline">Sắp tới</Badge>;
+        return sessionDate < new Date().toLocaleDateString('en-CA')
+          ? <Badge variant="secondary">Đã qua</Badge>
+          : <Badge variant="outline">Sắp tới</Badge>;
     }
   };
 
@@ -537,7 +539,7 @@ export const ClassSessionsManager = ({ classId, className, canEdit = false }: Pr
                 </div>
 
                 <div className="flex items-center gap-2">
-                  {renderStatusBadge(s.status)}
+                  {renderStatusBadge(s.status, s.session_date)}
                   {canEdit && (
                     <div className="flex gap-1">
                       <Button size="icon" variant="ghost" className="h-8 w-8 text-amber-600 hover:text-amber-700" title="Đẩy lùi buổi này và các buổi sau" onClick={() => { setShiftData({ fromSessionId: s.id, shiftDays: 7 }); setShiftOpen(true); }}>

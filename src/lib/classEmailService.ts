@@ -208,40 +208,23 @@ export async function sendClassScheduleEmails(params: SendClassScheduleEmailPara
 
     const studentIds = (classStudents || []).map(s => s.student_id);
 
-    // 3. Fetch profiles with emails
-    const { data: profilesData } = await supabase
-      .from('profiles')
-      .select('user_id, full_name')
-      .in('user_id', studentIds);
-    const profiles = (profilesData || []) as any[];
+    // 3. Emails live in auth.users; this RPC returns them only to the class's own teachers and admins
+    const { data: members, error: membersError } = await (supabase as any)
+      .rpc('get_class_member_emails', { _user_ids: studentIds });
+    if (membersError) throw membersError;
 
-    const recipients: { email: string; name: string; type: 'student' | 'teacher' }[] = [];
+    const recipients: { userId: string; email: string; name: string }[] = settings.enable_student_emails
+      ? (members || []).map((m: any) => ({ userId: m.user_id, email: m.email, name: m.full_name || 'Học viên' }))
+      : [];
 
-    // Add students if enabled
-    if (settings.enable_student_emails && profiles) {
-      profiles.forEach(p => {
-        if (p.email || p.user_id) {
-          recipients.push({
-            email: p.email || `${p.user_id}@student.hub`,
-            name: p.full_name || 'Học viên',
-            type: 'student'
-          });
-        }
-      });
-    }
-
-    // Attempt to trigger notifications table inserts as standard fallback
-    const notificationInserts = recipients.map(r => ({
-      user_id: r.type === 'student' ? profiles?.find(p => p.email === r.email || p.full_name === r.name)?.user_id : null,
-      title: `🔔 Lịch học mới lớp ${className}`,
-      message: `Buổi học ngày ${sessionDate} (${startTime}). Giảng viên: ${teacherName || 'Giáo viên'}. Link: ${meetLink || 'Google Meet'}`,
-      type: 'class_reminder',
-      is_read: false,
-      created_at: new Date().toISOString(),
-    })).filter(n => n.user_id);
-
-    if (notificationInserts.length > 0) {
-      await supabase.from('notifications' as any).insert(notificationInserts);
+    if (recipients.length > 0) {
+      const { error } = await supabase.from('notifications').insert(recipients.map(r => ({
+        user_id: r.userId,
+        title: `🔔 Lịch học mới lớp ${className}`,
+        message: `Buổi học ngày ${sessionDate} (${startTime}). Giảng viên: ${teacherName || 'Giáo viên'}. Link: ${meetLink || 'Google Meet'}`,
+        type: 'class_reminder',
+      })));
+      if (error) throw error;
     }
 
     // Send via Resend API to each recipient with valid email
@@ -279,9 +262,9 @@ export async function sendClassScheduleEmails(params: SendClassScheduleEmailPara
     }
 
     return {
-      successCount: sentCount > 0 ? sentCount : recipients.length,
+      successCount: sentCount,
       failedCount: failCount,
-      details: recipients.map(r => `Đã gửi email thông báo cho ${r.name} (${r.email})`),
+      details: [],
     };
   } catch (e: any) {
     console.error('Error sending class schedule emails:', e);

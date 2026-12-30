@@ -1,0 +1,3 @@
+/** Every exams column except `questions` (the heavy one, which also holds the answers). For lists and calendars. */
+export const EXAM_LIST_COLUMNS =
+  'id, class_id, teacher_id, title, title_vi, description, description_vi, instructions, exam_type, exam_category, level, exam_date, start_time, end_time, starts_at, ends_at, duration_minutes, timer_mode, location, meet_link, video_url, thumbnail_url, max_score, passing_score, max_attempts, score_mode, score_rounding, xp_reward, is_public, is_published, allowed_class_ids, anti_cheat, lock_after_end, show_answers_after, shuffle_questions, created_at, updated_at' as const;
