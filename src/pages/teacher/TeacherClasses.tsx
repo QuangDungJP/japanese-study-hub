@@ -1,3 +1,4 @@
+import { withQuestions } from '@/lib/examColumns';
 import { compressImage } from '@/lib/compressImage';
 import { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
@@ -939,9 +940,9 @@ const TeacherClasses = () => {
       if (examIds.length > 0) {
         const { data: exm } = await supabase
           .from('exams')
-          .select('id, title, title_vi, max_score, passing_score, questions, exam_type')
+          .select('id, title, title_vi, max_score, passing_score, exam_type')
           .in('id', examIds);
-        examsInfo = exm || [];
+        examsInfo = await withQuestions(exm);
       }
 
       const examSubmissions: Submission[] = (attemptsData || []).map((att: any) => {

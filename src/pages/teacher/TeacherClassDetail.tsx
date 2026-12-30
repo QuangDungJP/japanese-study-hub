@@ -1,3 +1,4 @@
+import { EXAM_LIST_COLUMNS } from '@/lib/examColumns';
 import { compressImage } from '@/lib/compressImage';
 import { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
@@ -65,7 +66,7 @@ const TeacherClassDetail = () => {
       sb.from('lessons').select('*').eq('class_id', id!).order('start_at', { ascending: true, nullsFirst: false }),
       sb.from('vocabulary').select('*').eq('class_id', id!).order('created_at', { ascending: false }),
       sb.from('class_assignments').select('*').eq('class_id', id!).order('start_at', { ascending: true, nullsFirst: false }),
-      sb.from('exams').select('*').eq('class_id', id!).order('exam_date', { ascending: true }),
+      sb.from('exams').select(EXAM_LIST_COLUMNS).eq('class_id', id!).order('exam_date', { ascending: true }),
     ]);
     setCls(c);
     setAssignments(a || []);

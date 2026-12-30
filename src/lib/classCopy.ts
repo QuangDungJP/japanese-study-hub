@@ -1,3 +1,4 @@
+import { EXAM_LIST_COLUMNS, withQuestions } from '@/lib/examColumns';
 import { supabase } from '@/integrations/supabase/client';
 
 /**
@@ -157,8 +158,9 @@ export async function copyClass(sourceClassId: string, newName: string, userId: 
   })), 'Bài tập');
 
   // 8. Đề kiểm tra / quiz của lớp — giữ trạng thái xuất bản, lịch đã được dời theo lớp mới
-  const { data: exams } = await sb.from('exams').select('*').eq('class_id', sourceClassId).order('exam_date');
-  await insertMany('exams', (exams || []).map((e: any) => ({
+  const { data: examRows, error: examError } = await sb.from('exams').select(EXAM_LIST_COLUMNS).eq('class_id', sourceClassId).order('exam_date');
+  if (examError) throw examError;
+  await insertMany('exams', (await withQuestions(examRows as any[])).map(({ has_answers, ...e }: any) => ({
     ...strip(e),
     class_id: classId,
     teacher_id: userId,

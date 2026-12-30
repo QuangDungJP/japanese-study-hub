@@ -1,3 +1,4 @@
+import { EXAM_LIST_COLUMNS, withQuestions } from '@/lib/examColumns';
 import { compressImage } from '@/lib/compressImage';
 import { notifySubmission } from '@/lib/telegram';
 import { useEffect, useMemo, useState, useRef, useCallback } from "react";
@@ -154,17 +155,12 @@ interface Exam {
   anti_cheat_penalty: 'warn_only' | 'auto_submit' | 'reset_answers' | 'deduct_points';
   anti_cheat_deduct_per_violation: number;
   show_answers_after: boolean;
+  has_answers?: boolean;
 }
 
 const qType = (q: Question): QuestionType => q.type || "multiple_choice";
 const isAutoGraded = (q: Question) => qType(q) !== "essay";
 const normalizeText = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
-
-// Apply score scaling + rounding based on exam settings
-function computeDisplayScore(rawScore: number, totalPts: number, exam: Exam): { display: number; outOf: number } {
-  const calc = computeExamScore(rawScore, totalPts, exam);
-  return { display: calc.score, outOf: calc.total };
-}
 
 const fmt = (s: number) => {
   const h = Math.floor(s / 3600);
@@ -539,13 +535,13 @@ const ExamRunner = () => {
       setLoading(true);
       
       try {
-        const { data, error } = await supabase.from("exams").select("*").eq("id", id).maybeSingle();
+        const { data, error } = await supabase.from("exams").select(EXAM_LIST_COLUMNS).eq("id", id).maybeSingle();
         if (error || !data) {
           toast({ title: "Không tìm thấy bài kiểm tra", variant: "destructive" });
           navigate("/learn");
           return;
         }
-        const ex = data as unknown as Exam;
+        const ex = (await withQuestions([data]))[0] as unknown as Exam;
 
         if (!ex.is_published) {
           setLocked("Bài kiểm tra chưa được công bố."); setExam(ex); setLoading(false); return;
@@ -653,27 +649,18 @@ const ExamRunner = () => {
       answers,
       orderedQuestions
     );
-    const score = graded.earnedPoints;
-    const totalPts = graded.totalPoints;
     const answersArr: any[] = graded.answersArr;
 
     const timeSpent = startedAt ? Math.floor((Date.now() - startedAt) / 1000) : 0;
     const status = auto ? "auto_submitted" : "submitted";
 
-    // Compute displayed/scaled score for DB
-    const scoreData = computeDisplayScore(score, totalPts, exam);
-
-    const { error } = await supabase.from("exam_attempts").update({
-      submitted_at: new Date().toISOString(), status,
-      score: scoreData.display,
-      total: scoreData.outOf,
-      raw_score: score,
-      raw_total: totalPts,
-      answers: answersArr, time_spent_seconds: timeSpent,
+    // The database grades the answers and returns the score.
+    const { data: saved, error } = await supabase.from("exam_attempts").update({
+      status, answers: answersArr, time_spent_seconds: timeSpent,
       violations: violationsRef.current,
       student_comment: comment || null, video_url: videoUrl || null,
       attachment_url: attachment?.url || null, attachment_name: attachment?.name || null,
-    }).eq("id", attemptId);
+    }).eq("id", attemptId).select("score, total").single();
 
     if (error) {
       submittedRef.current = false;
@@ -683,7 +670,11 @@ const ExamRunner = () => {
     }
 
     notifySubmission({ kind: 'exam', id: attemptId });
-    setResult({ score: scoreData.display, total: scoreData.outOf, status, submittedAnswers: answersArr });
+    // Answers become readable once the attempt is submitted.
+    const [full] = await withQuestions([exam as any]).catch(() => []);
+    if (full) setExam(full as unknown as Exam);
+    const score = saved.score ?? 0, total = saved.total ?? 0;
+    setResult({ score, total, status, submittedAnswers: answersArr });
     setSubmitting(false);
 
     // Award XP reward for exam completion
@@ -696,7 +687,7 @@ const ExamRunner = () => {
       }
     }
 
-    toast({ title: auto ? "Hết giờ — Đã tự nộp" : "Đã nộp bài!", description: `Điểm: ${score}/${totalPts} • +${(exam as any).xp_reward || 50} XP` });
+    toast({ title: auto ? "Hết giờ — Đã tự nộp" : "Đã nộp bài!", description: `Điểm: ${score}/${total} • +${(exam as any).xp_reward || 50} XP` });
   };
 
   // ── File upload ─────────────────────────────────────────────────────────────
@@ -748,6 +739,8 @@ const ExamRunner = () => {
     setRetryQuestions([]);
     setAnswers({});
   };
+
+  const canReview = !!(exam?.show_answers_after && exam.has_answers);
 
   // ── Derived values ──────────────────────────────────────────────────────────
   const timerMode: TimerMode = exam?.timer_mode || "countdown";
@@ -888,7 +881,7 @@ const ExamRunner = () => {
                 {violations > 0 && <p className="text-xs text-red-500 mt-1">⚠ Vi phạm anti-cheat: {violations} lần</p>}
               </div>
               <div className="flex flex-col gap-2 sm:ml-auto w-full sm:w-auto">
-                {exam.show_answers_after && (
+                {canReview && (
                   <>
                     <Button variant="outline" className="gap-2" onClick={startRetryWrong}>
                       <RotateCcw className="w-4 h-4" /> Làm lại câu sai
@@ -912,7 +905,7 @@ const ExamRunner = () => {
         </Card>
 
         {/* Per-question review */}
-        {exam.show_answers_after && qs.filter((q: any) => !isSystemConfigQuestion(q)).map((rawDisplayQ: any, i: number) => {
+        {canReview && qs.filter((q: any) => !isSystemConfigQuestion(q)).map((rawDisplayQ: any, i: number) => {
           const origIdx = rawDisplayQ.origIdx ?? i;
           const q = (exam.questions && exam.questions[origIdx]) ? exam.questions[origIdx] : rawDisplayQ;
           const isPassage = !!(q.is_passage && Array.isArray(q.sub_questions) && q.sub_questions.length > 0);
@@ -1055,7 +1048,7 @@ const ExamRunner = () => {
         })}
 
         <div className="flex justify-center pt-4 gap-3">
-          {exam.show_answers_after && (
+          {canReview && (
             <>
               <Button variant="outline" className="gap-2" onClick={startRetryWrong}>
                 <RotateCcw className="w-4 h-4" /> Làm lại câu sai
@@ -1107,8 +1100,8 @@ const ExamRunner = () => {
               )}
             </div>
 
-            {/* Stats grid */}
-            <div className="grid grid-cols-3 gap-3">
+            {/* Stats grid (needs the answers) */}
+            {canReview && <div className="grid grid-cols-3 gap-3">
               <div className="bg-green-50 dark:bg-green-950/20 rounded-xl p-3 text-center border border-green-200 dark:border-green-800">
                 <p className="text-2xl font-extrabold text-green-600">{correctCount}</p>
                 <p className="text-xs text-green-700 dark:text-green-400 font-medium">Câu đúng ✓</p>
@@ -1122,7 +1115,7 @@ const ExamRunner = () => {
                 <p className="text-xs text-muted-foreground font-medium">{essayCount > 0 ? 'Tự luận' : 'Tổng câu'}</p>
                 {essayCount === 0 && <p className="text-lg font-bold text-foreground">{gradedStats.totalQuestions}</p>}
               </div>
-            </div>
+            </div>}
 
             {/* Violation & deduction info */}
             {violations > 0 && (
@@ -1144,7 +1137,7 @@ const ExamRunner = () => {
 
             {/* Action buttons */}
             <div className="flex flex-col gap-2 pt-2">
-              {exam.show_answers_after && (
+              {canReview && (
                 <Button className="w-full gap-2" variant="outline" onClick={() => setRunMode("review")}>
                   <Eye className="w-4 h-4" /> 📋 Xem đáp án & giải thích chi tiết
                 </Button>

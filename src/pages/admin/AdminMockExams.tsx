@@ -1,3 +1,4 @@
+import { EXAM_LIST_COLUMNS, withQuestions } from '@/lib/examColumns';
 import { examLevel } from '@/lib/examGradingUtils';
 import { useState, useEffect, useMemo } from 'react';
 import { supabase } from '@/integrations/supabase/client';
@@ -122,12 +123,12 @@ export default function AdminMockExams() {
     setLoading(true);
     const { data, error } = await supabase
       .from('exams')
-      .select('*')
+      .select(EXAM_LIST_COLUMNS)
       .eq('exam_type', 'jlpt_mock')
       .order('created_at', { ascending: false });
 
     if (!error && data) {
-      setExams(data);
+      setExams(await withQuestions(data));
     }
     setLoading(false);
   };

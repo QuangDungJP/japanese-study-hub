@@ -1,3 +1,4 @@
+import { withQuestions } from '@/lib/examColumns';
 import { examLevel } from '@/lib/examGradingUtils';
 import { supabase } from '@/integrations/supabase/client';
 
@@ -197,13 +198,8 @@ export function getExamPoolId(exam: any): string {
  */
 export async function assignExamToPool(examId: string, poolId: string, poolName: string) {
   try {
-    const { data: exam, error } = await supabase
-      .from('exams')
-      .select('questions')
-      .eq('id', examId)
-      .single();
-
-    if (error) throw error;
+    const [exam] = await withQuestions([{ id: examId }]);
+    if (!exam.has_answers) throw new Error('Không đọc được đầy đủ đề thi');
 
     const existingQs = Array.isArray(exam.questions) ? exam.questions : [];
     const filteredQs = existingQs.filter((q: any) => q.type !== 'pool_config');

@@ -1,3 +1,4 @@
+import { EXAM_LIST_COLUMNS, withQuestions } from '@/lib/examColumns';
 import { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
@@ -357,7 +358,7 @@ const TeacherSubmissions = () => {
       const { data: userRoles } = await supabase.from('user_roles').select('role').eq('user_id', user.id);
       const isAdmin = userRoles?.some(r => r.role === 'admin') || ['quangdungonline.education@gmail.com', 'thanhhungtran2003@gmail.com'].includes(user.email?.toLowerCase() || '');
 
-      let examQuery = supabase.from('exams').select('*');
+      let examQuery = supabase.from('exams').select(EXAM_LIST_COLUMNS);
       if (!isAdmin) {
         // Assigned co-teachers must see and grade attempts for every class they teach,
         // not only exams that they originally created.
@@ -372,9 +373,10 @@ const TeacherSubmissions = () => {
           ? examQuery.or(`teacher_id.eq.${user.id},class_id.in.(${classIds.join(',')})`)
           : examQuery.eq('teacher_id', user.id);
       }
-      const { data: examsData } = await examQuery;
+      const { data: examRows } = await examQuery;
+      const examsData = await withQuestions(examRows);
 
-      if (!examsData || examsData.length === 0) {
+      if (examsData.length === 0) {
         setExamAttempts([]);
         return;
       }

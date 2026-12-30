@@ -1,3 +1,4 @@
+import { EXAM_LIST_COLUMNS, withQuestions } from '@/lib/examColumns';
 import { notifySubmission } from '@/lib/telegram';
 import { useEffect, useState, useRef } from "react";
 import { localMockExam } from '@/data/mockJlptExam';
@@ -76,13 +77,13 @@ export default function JLPTExamRunner() {
              try { attempts = JSON.parse(localStr).filter((a: any) => a.exam_id === id); } catch(e) { console.error(e); }
           }
         } else {
-          const res = await supabase.from("exams").select("*").eq("id", id).maybeSingle();
+          const res = await supabase.from("exams").select(EXAM_LIST_COLUMNS).eq("id", id).maybeSingle();
           if (res.error || !res.data) {
             toast({ title: "Không tìm thấy đề thi", variant: "destructive" });
             navigate("/learn/mock-exams");
             return;
           }
-          data = res.data;
+          [data] = await withQuestions([res.data]);
           
           const attemptsRes = await supabase
             .from("exam_attempts")
@@ -203,7 +204,9 @@ export default function JLPTExamRunner() {
     setSubmitting(true);
     
     try {
-      const { answersArr, totalScore, passed, breakdown: scoreBreakdown, predictedScore, level, items: masteryItems } = gradeJlptExam(exam, answers);
+      const local = gradeJlptExam(exam, answers);
+      const { answersArr, level } = local;
+      let { totalScore, passed, breakdown: scoreBreakdown, predictedScore, items: masteryItems } = local;
 
       if (isLocalExamId(id)) {
         const localStr = localStorage.getItem(`mock_attempts_${user.id}`);
@@ -225,20 +228,19 @@ export default function JLPTExamRunner() {
         });
         localStorage.setItem(`mock_attempts_${user.id}`, JSON.stringify(updatedAtts));
       } else {
-        const payload: any = {
-          answers: answersArr,
-          status: "submitted",
-          score: totalScore,
-          total: exam.max_score || 180,
-          metadata: { scoreBreakdown, predicted_real: predictedScore },
-          submitted_at: new Date().toISOString()
-        };
-        let { error } = await supabase.from("exam_attempts").update(payload).eq("id", attemptId);
-        if (error && error.message?.includes('metadata')) {
-          delete payload.metadata;
-          ({ error } = await supabase.from("exam_attempts").update(payload).eq("id", attemptId));
-        }
+        // The database grades the answers and returns the score.
+        const { data: saved, error } = await supabase.from("exam_attempts")
+          .update({ answers: answersArr, status: "submitted" })
+          .eq("id", attemptId).select("score, metadata").single();
         if (error) throw error;
+        const meta = saved.metadata as any;
+        totalScore = saved.score ?? 0;
+        scoreBreakdown = meta?.scoreBreakdown ?? {};
+        predictedScore = meta?.predicted_real ?? totalScore;
+        passed = Object.values(scoreBreakdown).every((x: any) => x.passed) && totalScore >= (exam.passing_score || 90);
+        // Per-skill statistics need the answers, which are readable once the attempt is submitted.
+        const [full] = await withQuestions([exam]).catch(() => []);
+        masteryItems = full?.has_answers ? gradeJlptExam(full, answers).items : [];
         notifySubmission({ kind: 'exam', id: attemptId });
       }
       

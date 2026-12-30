@@ -132,7 +132,7 @@ export function inferCorrectIndexFromExplanation(
 
   // 1. Explicit Vietnamese patterns: "Đáp án đúng: 3", "Đáp án ngôi sao: 2", "Đáp án đúng ở vị trí sao ★: 1"
   const viNumMatch = exp.match(
-    /(?:đáp\s*án\s*(?:đúng|ngôi\s*sao|ở\s*vị\s*trí\s*sao[^:]*)|đáp\s*án\s*là)\s*[:：]?\s*([1-8])(?:\b|[\s().:：\-])/i
+    /(?:đáp\s*án\s*(?:đúng|ngôi\s*sao|ở\s*vị\s*trí\s*sao[^:]*)|đáp\s*án\s*là)\s*[:：]?\s*([1-8])(?:\b|[\s().:：-])/i
   );
   if (viNumMatch) {
     const idx = parseInt(viNumMatch[1], 10) - 1;
@@ -141,7 +141,7 @@ export function inferCorrectIndexFromExplanation(
 
   // 2. Explicit Vietnamese letter patterns: "Đáp án đúng: B", "Đáp án: C"
   const viLetMatch = exp.match(
-    /(?:đáp\s*án\s*(?:đúng|ngôi\s*sao|ở\s*vị\s*trí\s*sao[^:]*)|đáp\s*án\s*là|chọn\s*đáp\s*án)\s*[:：]?\s*\(?([A-Da-d])\)?(?:\b|[\s().:：\-])/i
+    /(?:đáp\s*án\s*(?:đúng|ngôi\s*sao|ở\s*vị\s*trí\s*sao[^:]*)|đáp\s*án\s*là|chọn\s*đáp\s*án)\s*[:：]?\s*\(?([A-Da-d])\)?(?:\b|[\s().:：-])/i
   );
   if (viLetMatch) {
     const idx = LETTERS.indexOf(viLetMatch[1].toUpperCase());
@@ -178,14 +178,14 @@ export function gradeSingleItem(item: any, studentAns: any): boolean {
     // Direct match against any accepted answer
     if (acceptedNorm.includes(studentNorm)) return true;
 
-    // Combined match when question asks for multiple forms (e.g. "読めます / 読むことができます" or "読めます　読むことができます")
+    // Combined match when question asks for multiple forms (e.g. "読めます / 読むことができます" or "読めます(full-width space)読むことができます")
     if (acceptedNorm.length > 1) {
       if (studentNorm === acceptedNorm.join(" ") || studentNorm === acceptedNorm.join("")) {
         return true;
       }
     }
 
-    // Split by common multi-answer delimiters (/, ／, newline, comma, 、, semicolon, or full-width space 　)
+    // Split by common multi-answer delimiters (/, ／, newline, comma, 、, semicolon, or full-width space)
     const parts = studentStr
       .split(/[/／\n,、;；\u3000]+|\s{2,}/)
       .map(normalizeShortAnswerText)
@@ -651,7 +651,7 @@ export function resolveAttemptScoreDisplay(attempt: any, exam?: any) {
       ? attRawTotal
       : 100;
 
-  let score = Number(attempt?.score ?? 0);
+  const score = Number(attempt?.score ?? 0);
   // If score exceeds maxScore (e.g. raw score saved while max_score was 10), adjust maxScore to calcRawTotal or attTotal
   if (score > maxScore && calcRawTotal >= score) {
     maxScore = calcRawTotal;

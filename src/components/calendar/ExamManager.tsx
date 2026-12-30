@@ -1,3 +1,4 @@
+import { EXAM_LIST_COLUMNS, withQuestions } from '@/lib/examColumns';
 import { useState, useEffect, useMemo } from 'react';
 import { formatWithJST, formatTimeWithJST } from '@/lib/dateUtils';
 import { Plus, Loader2, Pencil, Trash2, Video, Users, Search, Filter, Link2 } from 'lucide-react';
@@ -90,7 +91,7 @@ export const ExamManager = ({ classId }: { classId?: string }) => {
       setClasses(classesData || []);
 
       const classIds = (classesData || []).map((item) => item.id);
-      let query = supabase.from('exams').select('*');
+      let query = supabase.from('exams').select(EXAM_LIST_COLUMNS);
 
       if (classId) {
         query = query.eq('class_id', classId);
@@ -101,10 +102,11 @@ export const ExamManager = ({ classId }: { classId?: string }) => {
         query = query.eq('teacher_id', user?.id);
       }
 
-      const { data: examsData, error } = await query.order('exam_date', { ascending: true });
+      const { data: rows, error } = await query.order('exam_date', { ascending: true });
 
       if (error) throw error;
-      setExams(examsData || []);
+      const examsData = await withQuestions(rows);
+      setExams(examsData);
 
       if (location.state?.editExamId && examsData) {
         const target = examsData.find(e => e.id === location.state.editExamId);

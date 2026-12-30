@@ -1,3 +1,4 @@
+import { EXAM_LIST_COLUMNS, withQuestions } from '@/lib/examColumns';
 import { examLevel, isSystemConfigQuestion } from "@/lib/examGradingUtils";
 import { useEffect, useState } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
@@ -44,19 +45,20 @@ export default function PublicExamRunner() {
       setLoading(true);
       
       try {
-        const { data, error } = await supabase
+        const { data: row, error } = await supabase
           .from("exams")
-          .select("*")
+          .select(EXAM_LIST_COLUMNS)
           .eq("id", id)
           .eq("is_public", true)
           .maybeSingle();
 
-        if (error || !data) {
+        if (error || !row) {
           toast({ title: "Không tìm thấy đề thi", description: "Đề thi không tồn tại hoặc đã bị ẩn.", variant: "destructive" });
           navigate("/thi-thu");
           return;
         }
 
+        const [data] = await withQuestions([row]);
         const qs = ((data.questions || []) as any[]).filter(q => !isSystemConfigQuestion(q));
         const grouped = {
           vocab: qs.filter((q: any) => q.skill === 'vocabulary' || q.skill === 'kanji' || (!q.skill && !q.audio_url)),

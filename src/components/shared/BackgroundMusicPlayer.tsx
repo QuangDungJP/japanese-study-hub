@@ -275,7 +275,7 @@ export const BackgroundMusicPlayer = () => {
 
   // If component is not enabled, do not render
   // Chỉ hiển thị trình phát nhạc cho người dùng đã đăng nhập
-  if (/^\/(admin|teacher)(\/|$)/.test(pathname)) return null; // it covers tables and buttons in the work panels
+  if (/^\/(admin|teacher)(\/|$)|^\/learn\/(mock-)?exams\/./.test(pathname)) return null; // it covers work panels and exam answers
   if (!user) return null;
   if (!visible && tracks.length === 0) return null;
   // Ẩn hoàn toàn khi có Dialog / Modal đang mở để tránh che nút Hủy / Tiếp tục / Lưu

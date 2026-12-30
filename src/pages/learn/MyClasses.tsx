@@ -1,3 +1,4 @@
+import { EXAM_LIST_COLUMNS, withQuestions } from '@/lib/examColumns';
 import { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
@@ -372,10 +373,10 @@ const MyClasses = () => {
       // 3. Fetch exams for this class
       const { data: examsData } = await supabase
         .from('exams')
-        .select('*')
+        .select(EXAM_LIST_COLUMNS)
         .eq('class_id', cls.id)
         .order('exam_date', { ascending: true });
-      setExams((examsData || []) as any);
+      setExams((await withQuestions(examsData)) as any);
 
       // 4. Fetch exam attempts for this student (grouped by exam)
       if (examsData && examsData.length > 0 && user) {
@@ -1134,7 +1135,7 @@ const MyClasses = () => {
                             const hasScore = att.score !== null && att.total !== null && att.total! > 0;
                             const pct = hasScore ? Math.round((att.score! / att.total!) * 100) : null;
                             const isReviewOpen = expandedReviewAttemptId === att.id;
-                            const canShowReview = exam.show_answers_after && att.status !== 'in_progress' && Array.isArray(att.answers) && exam.questions?.length > 0;
+                            const canShowReview = exam.show_answers_after && (exam as any).has_answers && att.status !== 'in_progress' && Array.isArray(att.answers) && exam.questions?.length > 0;
                             const passingScore = exam.passing_score ?? 0;
                             const passed = hasScore && att.score! >= passingScore && passingScore > 0;
 
@@ -1175,6 +1176,7 @@ const MyClasses = () => {
                                       size="sm"
                                       variant="default"
                                       className="gap-1 text-xs h-8 font-bold"
+                                      disabled={!(exam as any).has_answers}
                                       onClick={() => openStudentAttemptAnalysis(exam, att, attempts.length - idx, attempts.length)}
                                     >
                                       📋 Chi tiết

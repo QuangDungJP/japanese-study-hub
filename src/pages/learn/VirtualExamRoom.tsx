@@ -1,3 +1,4 @@
+import { EXAM_LIST_COLUMNS, withQuestions } from '@/lib/examColumns';
 import { examLevel } from '@/lib/examGradingUtils';
 import { useState, useEffect } from 'react';
 import { localMockExam } from '@/data/mockJlptExam';
@@ -67,7 +68,7 @@ const VirtualExamRoom = () => {
       // Fetch exams with type 'jlpt_mock'
       const { data: examsData, error } = await supabase
         .from('exams')
-        .select('*')
+        .select(EXAM_LIST_COLUMNS)
         .eq('exam_type', 'jlpt_mock')
         .eq('is_published', true)
         .order('created_at', { ascending: false });
@@ -76,7 +77,7 @@ const VirtualExamRoom = () => {
         console.error('Error fetching JLPT exams:', error);
       }
       
-      const allExams = [localMockExam, ...(examsData as any || [])];
+      const allExams = [localMockExam, ...(await withQuestions(examsData)) as any];
       setExams(allExams);
 
       if (allExams.length > 0) {

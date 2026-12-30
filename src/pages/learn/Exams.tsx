@@ -28,7 +28,7 @@ const LearnerExams = () => {
         ? await examQuery.or(`class_id.in.(${classIds.join(',')}),class_id.is.null`)
         : await examQuery.is('class_id', null);
       const { data: attemptData } = await sb
-        .from('exam_attempts').select('*').eq('user_id', user.id);
+        .from('exam_attempts').select('*').eq('student_id', user.id);
       setExams(examData || []);
       setAttempts(attemptData || []);
       setLoading(false);

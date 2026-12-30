@@ -1,3 +1,4 @@
+import { withQuestions } from '@/lib/examColumns';
 import { useState, useEffect } from 'react';
 import {
   Dialog,
@@ -111,15 +112,17 @@ export function AdminScoringConfigModal({
       saveScoringRules(rules);
 
       // 2. Fetch all exams matching level
-      const { data: exams, error } = await supabase
+      const { data: rows, error } = await supabase
         .from('exams')
-        .select('id, questions')
+        .select('id')
         .eq('exam_type', 'jlpt_mock')
-        .eq('exam_category', activeTab);
+        .eq('level', activeTab);
 
       if (error) throw error;
 
-      if (!exams || exams.length === 0) {
+      const exams = await withQuestions(rows);
+      if (exams.some((e) => !e.has_answers)) throw new Error('Không đọc được đầy đủ đề thi');
+      if (exams.length === 0) {
         toast({
           title: `Chưa có đề thi ${activeTab}`,
           description: `Đã lưu quy tắc thang điểm cho cấp độ ${activeTab}.`,
