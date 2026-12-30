@@ -1,3 +1,4 @@
+import { attendanceOf, isAttended, isMakeup, isMissed, makeupSummary } from '@/lib/makeup';
 import { useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { parseLocalDate, todayStr, shiftSessionsToNextAvailableDay } from '@/lib/scheduleUtils';
@@ -25,6 +26,7 @@ interface Session {
   topic: string | null;
   notes: string | null;
   status: string; // 'scheduled' | 'completed' | 'cancelled' | 'makeup'
+  is_makeup?: boolean | null;
 }
 
 interface Props {
@@ -134,7 +136,7 @@ export const ClassSessionsManager = ({ classId, className, canEdit = false }: Pr
     const allWeekdays = Array.from(
       new Set(
         sessions
-          .filter(s => s.status !== 'makeup' && s.status !== 'cancelled')
+          .filter(s => !isMakeup(s) && s.status !== 'cancelled')
           .map(s => parseLocalDate(s.session_date).getDay())
       )
     );
@@ -145,32 +147,44 @@ export const ClassSessionsManager = ({ classId, className, canEdit = false }: Pr
        return toast({ title: 'Thông báo', description: 'Không thể tính toán lịch mới', variant: 'destructive' });
     }
 
-    // Run updates sequentially to avoid race conditions in DB
-    let hadError = false;
-    for (const u of updatesList) {
-      const { error } = await (supabase as any)
-        .from('class_sessions')
-        .update({ session_date: u.newDate })
-        .eq('id', u.id);
-      if (error) {
-        hadError = true;
-        toast({ title: 'Lỗi', description: 'Một số buổi học chưa được dời lịch: ' + error.message, variant: 'destructive' });
-        break;
-      }
-    }
-
-    if (!hadError) {
-      toast({ 
-        title: 'Đẩy lịch tịnh tiến thành công!', 
-        description: `Đã lùi ${affectedSessions.length} buổi học sang các ngày học tiếp theo của lớp.` 
-      });
-    }
+    // One transaction: either every session moves or none does.
+    const { error } = await (supabase as any).rpc('shift_class_sessions', { p_class_id: classId, p_updates: updatesList });
+    if (error) return toast({ title: 'Chưa dời được lịch', description: error.message, variant: 'destructive' });
+    toast({
+      title: 'Đẩy lịch tịnh tiến thành công!',
+      description: `Đã lùi ${affectedSessions.length} buổi học sang các ngày học tiếp theo của lớp.`,
+    });
     setShiftOpen(false);
     load();
   };
 
+  const [savingMakeup, setSavingMakeup] = useState(false);
+  const [students, setStudents] = useState<{ id: string; name: string }[]>([]);
+  const [records, setRecords] = useState<{ student_id: string; session_id: string | null; session_date: string; status: string }[]>([]);
+  const absenteesOf = (s: Session) => students.filter(st => {
+    const r = attendanceOf(s, records.filter(x => x.student_id === st.id));
+    return r && isMissed(r.status);
+  }).map(st => st.id);
+  const owing = students
+    .map(st => ({ ...st, ...makeupSummary(sessions, records.filter(r => r.student_id === st.id)) }))
+    .filter(st => st.owed > 0);
+
+  // Who still owes a makeup session: staff only.
+  const loadAttendance = async () => {
+    if (!canEdit) return;
+    const [{ data: enrolled }, { data: att }] = await Promise.all([
+      supabase.from('class_students').select('student_id').eq('class_id', classId).eq('status', 'active'),
+      supabase.from('attendance').select('student_id, session_id, session_date, status').eq('class_id', classId),
+    ]);
+    const ids = (enrolled || []).map(e => e.student_id);
+    const { data: profiles } = ids.length ? await supabase.from('profiles').select('user_id, full_name').in('user_id', ids) : { data: [] };
+    setStudents(ids.map(id => ({ id, name: profiles?.find(p => p.user_id === id)?.full_name || 'Học viên' })));
+    setRecords((att || []) as any);
+  };
+
   const load = async () => {
     setLoading(true);
+    loadAttendance();
     const { data, error } = await (supabase as any)
       .from('class_sessions')
       .select('*')
@@ -330,48 +344,49 @@ export const ClassSessionsManager = ({ classId, className, canEdit = false }: Pr
       return toast({ title: 'Giờ không hợp lệ', description: 'Giờ kết thúc phải sau giờ bắt đầu', variant: 'destructive' });
     }
 
-    let notesText = makeupData.notes || '';
-    if (makeupData.replaced_session_id) {
-      // Use DB lookup to avoid stale-state issue
-      const { data: repData } = await (supabase as any)
-        .from('class_sessions')
-        .select('session_date, topic, status')
-        .eq('id', makeupData.replaced_session_id)
-        .single();
-      if (repData) {
-        notesText = `[Học bù cho buổi ngày ${formatWithJST(repData.session_date, false)}${repData.topic ? `: ${repData.topic}` : ''}] ${notesText}`.trim();
-      }
+    const replaced = sessions.find(s => s.id === makeupData.replaced_session_id);
+    const missedIds = replaced ? absenteesOf(replaced) : [];
+    // A session with attendance did take place: keep it, the makeup is only for the students who missed it.
+    const tookPlace = !!replaced && records.some(r => attendanceOf(replaced, [r]) && isAttended(r.status));
+    const notesText = replaced
+      ? `[Học bù cho buổi ngày ${formatWithJST(replaced.session_date, false)}${replaced.topic ? `: ${replaced.topic}` : ''}] ${makeupData.notes}`.trim()
+      : makeupData.notes;
+
+    setSavingMakeup(true);
+    // Creates the makeup session and cancels the replaced one together, and refuses a clashing time.
+    const { error } = await (supabase as any).rpc('create_class_makeup', {
+      p_class_id: classId,
+      p_session: {
+        session_date: makeupData.session_date,
+        start_time: makeupData.start_time,
+        end_time: makeupData.end_time,
+        topic: makeupData.topic || 'Buổi học bù',
+        location: makeupData.location || null,
+        meet_link: makeupData.meet_link || null,
+        notes: notesText || null,
+      },
+      p_replaced_id: replaced && replaced.status === 'scheduled' && !tookPlace ? replaced.id : null,
+    });
+    if (error) {
+      setSavingMakeup(false);
+      return toast({ title: 'Lỗi tạo buổi học bù', description: error.message, variant: 'destructive' });
     }
 
-    const payload = {
-      class_id: classId,
-      session_date: makeupData.session_date,
-      start_time: makeupData.start_time,
-      end_time: makeupData.end_time || null,
-      topic: makeupData.topic || 'Buổi học bù',
-      location: makeupData.location || null,
-      meet_link: makeupData.meet_link || null,
-      notes: notesText || null,
-      status: 'makeup',
-      is_makeup: true,
-    };
-
-    const { error: insertErr } = await (supabase as any).from('class_sessions').insert(payload);
-    if (insertErr) return toast({ title: 'Lỗi tạo buổi học bù', description: insertErr.message, variant: 'destructive' });
-
-    // Cancel the original session (from DB lookup, not stale state)
-    if (makeupData.replaced_session_id) {
-      const { error: cancelErr } = await (supabase as any)
-        .from('class_sessions')
-        .update({ status: 'cancelled' })
-        .eq('id', makeupData.replaced_session_id)
-        .neq('status', 'cancelled'); // idempotent: skip if already cancelled
-      if (cancelErr) {
-        console.warn('[Makeup] Could not cancel original session:', cancelErr.message);
-      }
-    }
-    
-    toast({ title: 'Đã tạo buổi học bù thành công!' });
+    const recipients = tookPlace ? missedIds : students.map(s => s.id);
+    const when = `${formatWithJST(makeupData.session_date, false)} lúc ${makeupData.start_time}`;
+    const { error: notifyError } = recipients.length
+      ? await supabase.from('notifications').insert(recipients.map(id => ({
+          user_id: id,
+          title: `📅 Lịch học bù${className ? ` lớp ${className}` : ''}`,
+          message: `Bạn có buổi học bù ngày ${when}: ${makeupData.topic || 'Buổi học bù'}.`,
+          type: 'info',
+          link: '/learn/my-classes',
+        })))
+      : { error: null };
+    setSavingMakeup(false);
+    toast(notifyError
+      ? { title: 'Đã tạo buổi học bù nhưng chưa gửi được thông báo', description: notifyError.message, variant: 'destructive' }
+      : { title: 'Đã tạo buổi học bù', description: `Đã thông báo cho ${recipients.length} học viên.` });
     // Reset makeup form
     setMakeupData({
       session_date: format(new Date(), 'yyyy-MM-dd'),
@@ -433,6 +448,13 @@ export const ClassSessionsManager = ({ classId, className, canEdit = false }: Pr
           </div>
         )}
       </div>
+
+      {canEdit && owing.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 p-3 rounded-lg border border-purple-200 dark:border-purple-900 bg-purple-50/60 dark:bg-purple-950/20 text-sm">
+          <span className="font-semibold">Cần học bù:</span>
+          {owing.map(st => <Badge key={st.id} variant="outline">{st.name}: {st.owed} buổi</Badge>)}
+        </div>
+      )}
 
       {/* Bulk action toolbar when items are selected */}
       {canEdit && sessions.length > 0 && (
@@ -784,7 +806,7 @@ export const ClassSessionsManager = ({ classId, className, canEdit = false }: Pr
             </div>
 
             {/* Optional linkage to cancelled session */}
-            {sessions.filter(s => s.status === 'cancelled' || s.session_date < todayStr()).length > 0 && (
+            {sessions.some(s => !isMakeup(s)) && (
               <div className="p-2.5 rounded-lg border bg-purple-50/50 dark:bg-purple-950/20 text-xs space-y-1">
                 <Label className="text-xs font-semibold flex items-center gap-1 text-purple-800 dark:text-purple-300">
                   <AlertCircle className="w-3.5 h-3.5" /> Học bù cho buổi học nào? (Tùy chọn)
@@ -796,13 +818,16 @@ export const ClassSessionsManager = ({ classId, className, canEdit = false }: Pr
                 >
                   <option value="">-- Không chọn (Tạo buổi bù độc lập) --</option>
                   {sessions
-                    .filter(s => s.status === 'cancelled' || s.session_date < todayStr())
+                    .filter(s => !isMakeup(s))
                     .map(s => (
                       <option key={s.id} value={s.id}>
-                        {s.session_date} ({s.start_time}) - {s.topic || 'Buổi học'} {s.status === 'cancelled' ? '[Đã hủy]' : ''}
+                        {s.session_date} ({s.start_time}) - {s.topic || 'Buổi học'} {s.status === 'cancelled' ? '[Đã hủy]' : ''}{absenteesOf(s).length ? ` [${absenteesOf(s).length} vắng]` : ''}
                       </option>
                     ))}
                 </select>
+                <p className="text-muted-foreground">
+                  Buổi đã điểm danh có người học: chỉ báo cho học viên vắng. Buổi chưa diễn ra: buổi cũ chuyển thành "Đã hủy" và báo cả lớp.
+                </p>
               </div>
             )}
 
@@ -864,7 +889,7 @@ export const ClassSessionsManager = ({ classId, className, canEdit = false }: Pr
 
           <DialogFooter>
             <Button variant="ghost" onClick={() => setMakeupOpen(false)}>Hủy</Button>
-            <Button className="bg-purple-700 hover:bg-purple-800 text-white" onClick={saveMakeupSession}>
+            <Button className="bg-purple-700 hover:bg-purple-800 text-white" onClick={saveMakeupSession} disabled={savingMakeup}>
               Xác nhận Tạo buổi học bù
             </Button>
           </DialogFooter>

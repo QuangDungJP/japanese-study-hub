@@ -1,3 +1,4 @@
+import ClassSessionsManager from '@/components/calendar/ClassSessionsManager';
 import { withQuestions } from '@/lib/examColumns';
 import { compressImage } from '@/lib/compressImage';
 import { useState, useEffect } from 'react';
@@ -2235,6 +2236,7 @@ const TeacherClasses = () => {
             <TabsTrigger value="recordings" className="rounded-lg text-xs md:text-sm font-bold text-purple-600 dark:text-purple-400 gap-1 shrink-0">
               🎬 Record Buổi Học
             </TabsTrigger>
+            <TabsTrigger value="sessions" className="rounded-lg text-xs md:text-sm font-semibold shrink-0">Lịch học & Học bù</TabsTrigger>
             <TabsTrigger value="attendance" className="rounded-lg text-xs md:text-sm font-semibold shrink-0">Điểm danh</TabsTrigger>
             <TabsTrigger value="timesheet" className="rounded-lg text-xs md:text-sm font-semibold shrink-0">Chấm công</TabsTrigger>
             <TabsTrigger value="email-notifications" className="rounded-lg text-xs md:text-sm font-bold text-emerald-600 dark:text-emerald-400 gap-1 shrink-0">
@@ -2537,6 +2539,10 @@ const TeacherClasses = () => {
         </TabsContent>
 
         {/* Tab 3: Attendance (Điểm danh học viên) */}
+        <TabsContent value="sessions" className="space-y-4">
+          <ClassSessionsManager classId={selectedClass.id} className={selectedClass.name_vi} canEdit />
+        </TabsContent>
+
         <TabsContent value="attendance" className="space-y-4">
           <AttendanceManager />
         </TabsContent>

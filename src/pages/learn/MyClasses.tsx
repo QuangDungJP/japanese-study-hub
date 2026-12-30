@@ -1,3 +1,5 @@
+import { attendanceOf, isMakeup, makeupSummary } from '@/lib/makeup';
+import { todayStr } from '@/lib/scheduleUtils';
 import { EXAM_LIST_COLUMNS, withQuestions } from '@/lib/examColumns';
 import { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
@@ -33,7 +35,7 @@ import JoinMeetingButton from '@/components/shared/JoinMeetingButton';
 import FormattedText from '@/components/shared/FormattedText';
 import ClassroomChat from '@/components/classroom/ClassroomChat';
 import StudentSubmissionAnalysisModal, { StudentSubmissionAnalysisData } from '@/components/classroom/StudentSubmissionAnalysisModal';
-import { buildQuestionBreakdown, resolveAttemptScoreDisplay } from '@/lib/examGradingUtils';
+import { buildQuestionBreakdown, isHandGraded, pairAnswers, resolveAttemptScoreDisplay, resolveCorrectOptionIndex, resolveOptionIndex } from '@/lib/examGradingUtils';
 
 interface ClassData {
   id: string;
@@ -247,6 +249,7 @@ const MyClasses = () => {
       const { error } = await supabase.from('attendance').insert({
         class_id: selectedClass.id,
         student_id: user.id,
+        session_id: selectedSessionToAbsence.id,
         session_date: selectedSessionToAbsence.session_date,
         status: 'excused',
         notes: `Báo vắng: ${absenceReason.trim() || 'Có việc bận cá nhân'}`
@@ -538,6 +541,10 @@ const MyClasses = () => {
   }
 
   // --- 2. CLASS DETAIL VIEW (Google Classroom style) ---
+  const makeup = makeupSummary(sessions, studentAttendance);
+  const activeSessions = sessions.filter(s => s.status !== 'cancelled');
+  const heldCount = activeSessions.filter(s => s.session_date < todayStr()).length;
+  const plannedCount = Math.max((selectedClass as any).total_sessions || 0, activeSessions.length);
   return (
     <div className="space-y-6">
       {/* Back button */}
@@ -574,12 +581,14 @@ const MyClasses = () => {
             )}
             <span className="flex items-center gap-1.5 bg-amber-400 text-black font-extrabold px-3 py-1 rounded-full backdrop-blur-sm shadow-md">
               <Clock className="w-4 h-4 text-black" />
-              Tiến độ buổi học: 20/45 buổi
+              Tiến độ buổi học: {heldCount}/{plannedCount} buổi
             </span>
-            <span className="flex items-center gap-1.5 bg-emerald-400 text-black font-extrabold px-3 py-1 rounded-full backdrop-blur-sm shadow-md">
-              <CheckCircle2 className="w-4 h-4 text-black" />
-              Đã học bù: 2/2 buổi
-            </span>
+            {makeup.missed > 0 && (
+              <span className={`flex items-center gap-1.5 text-black font-extrabold px-3 py-1 rounded-full backdrop-blur-sm shadow-md ${makeup.owed > 0 ? 'bg-orange-300' : 'bg-emerald-400'}`}>
+                <CheckCircle2 className="w-4 h-4 text-black" />
+                Đã học bù: {makeup.madeUp}/{makeup.missed} buổi
+              </span>
+            )}
           </div>
         </div>
       </div>
@@ -691,7 +700,7 @@ const MyClasses = () => {
                                 <Play className="w-3.5 h-3.5 fill-current" /> Xem Record Video
                               </Button>
                             )}
-                            {studentAttendance.some(a => a.session_date === session.session_date && a.status === 'excused') ? (
+                            {attendanceOf(session, studentAttendance)?.status === 'excused' ? (
                               <Badge variant="outline" className="bg-amber-500/10 text-amber-600 border-amber-200 text-xs font-semibold">
                                 Đã báo vắng
                               </Badge>
@@ -1209,33 +1218,24 @@ const MyClasses = () => {
                                 {isReviewOpen && canShowReview && (
                                   <div className="border-t bg-background/60 p-3 space-y-3">
                                     <p className="text-xs font-semibold text-muted-foreground">Chi tiết từng câu:</p>
-                                    {exam.questions.map((q, qi) => {
-                                      const studentAns = att.answers[qi];
+                                    {pairAnswers(exam.questions, att.answers).map(({ q, answer: studentAns, label, passage, correct: isCorrect }) => {
                                       const qtype = q.type || 'multiple_choice';
-                                      const isAutoGraded = qtype !== 'essay';
-
-                                      let isCorrect = false;
-                                      if (qtype === 'multiple_choice' || qtype === 'true_false') {
-                                        isCorrect = typeof studentAns === 'number' && studentAns === q.correct_index;
-                                      } else if (qtype === 'short_answer') {
-                                        const accepted = (q.accepted_answers || []).map(a => a.trim().toLowerCase()).filter(Boolean);
-                                        isCorrect = typeof studentAns === 'string' && !!studentAns.trim() && accepted.includes(studentAns.trim().toLowerCase());
-                                      }
-
+                                      const isAutoGraded = !isHandGraded(q);
                                       const notAnswered = studentAns === null || studentAns === undefined || studentAns === '';
 
                                       return (
                                         <div
-                                          key={qi}
+                                          key={label}
                                           className={`rounded-lg border p-3 space-y-2 text-sm ${!isAutoGraded ? 'border-muted bg-muted/20' : isCorrect ? 'border-green-400/50 bg-green-50/50 dark:bg-green-950/20' : notAnswered ? 'border-muted bg-muted/20' : 'border-red-400/50 bg-red-50/50 dark:bg-red-950/20'}`}
                                         >
+                                          {passage && <div className="p-2 rounded-lg bg-muted text-xs whitespace-pre-wrap"><FormattedText text={passage} /></div>}
                                           {/* Question header */}
                                           <div className="flex items-start gap-2">
                                             <span className={`inline-flex w-6 h-6 rounded-full text-xs items-center justify-center font-bold shrink-0 mt-0.5 ${!isAutoGraded ? 'bg-muted text-muted-foreground' : isCorrect ? 'bg-green-500 text-white' : notAnswered ? 'bg-muted text-muted-foreground' : 'bg-red-500 text-white'}`}>
-                                              {isAutoGraded ? (isCorrect ? '✓' : (notAnswered ? '—' : '✗')) : qi + 1}
+                                              {isAutoGraded ? (isCorrect ? '✓' : (notAnswered ? '—' : '✗')) : '✎'}
                                             </span>
                                             <div className="flex-1 min-w-0">
-                                              <p className="font-medium text-foreground leading-snug"><FormattedText text={q.text} /></p>
+                                              <p className="font-medium text-foreground leading-snug">Câu {label}: <FormattedText text={q.text} /></p>
                                               {q.image_url && (
                                                 <div className="mt-2 rounded-xl overflow-hidden border bg-black/5 inline-block max-w-[200px]">
                                                   <img src={q.image_url} alt="Ảnh minh họa" className="w-full h-auto object-contain" />
@@ -1253,9 +1253,9 @@ const MyClasses = () => {
                                           {/* Options for MC / TF */}
                                           {(qtype === 'multiple_choice' || qtype === 'true_false') && (
                                             <div className="space-y-1.5 pl-8">
-                                              {q.options.map((opt, oi) => {
-                                                const isSelected = studentAns === oi;
-                                                const isRight = oi === q.correct_index;
+                                              {(q.options || []).map((opt: string, oi: number) => {
+                                                const isSelected = !notAnswered && resolveOptionIndex(studentAns, q.options) === oi;
+                                                const isRight = oi === resolveCorrectOptionIndex(q);
                                                 return (
                                                   <div key={oi} className={`flex items-center gap-2 px-2 py-1.5 rounded-md text-xs ${isRight ? 'bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-300 font-medium' : isSelected && !isRight ? 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400 line-through' : 'text-muted-foreground'}`}>
                                                     <span className={`w-5 h-5 rounded-full border flex items-center justify-center text-[10px] font-bold shrink-0 ${isRight ? 'border-green-500 bg-green-500 text-white' : isSelected ? 'border-red-400 bg-red-400 text-white' : 'border-muted-foreground/30'}`}>
@@ -1287,7 +1287,7 @@ const MyClasses = () => {
                                           )}
 
                                           {/* Essay / Speaking / Roleplay */}
-                                          {(qtype === 'essay' || qtype === 'speaking' || qtype === 'roleplay') && (
+                                          {isHandGraded(q) && (
                                             <div className="pl-8">
                                               <div className="px-2 py-1.5 rounded-md text-xs bg-muted text-muted-foreground">
                                                 <span className="font-medium">Bài làm: </span>
@@ -1407,7 +1407,7 @@ const MyClasses = () => {
             const lateCount = studentAttendance.filter(a => a.status === 'late').length;
             const excusedCount = studentAttendance.filter(a => a.status === 'excused_absence' || a.status === 'excused').length;
             const absentCount = studentAttendance.filter(a => a.status === 'absent').length;
-            const totalTarget = selectedClass?.total_sessions || sessions.length || 24;
+            const totalTarget = studentAttendance.length;
             const totalAttended = presentCount + lateCount;
             const ratePercent = totalTarget > 0 ? Math.round((totalAttended / totalTarget) * 100) : 0;
 
@@ -1425,7 +1425,7 @@ const MyClasses = () => {
                     <CardContent className="p-4 text-center">
                       <p className="text-xs text-muted-foreground">Có mặt / Đi muộn</p>
                       <p className="text-2xl font-bold text-foreground mt-1">{presentCount} <span className="text-xs text-muted-foreground">có mặt</span> + {lateCount} <span className="text-xs text-muted-foreground">muộn</span></p>
-                      <p className="text-[11px] text-muted-foreground mt-1">trên tổng số {totalTarget} buổi</p>
+                      <p className="text-[11px] text-muted-foreground mt-1">trên {totalTarget} buổi đã điểm danh</p>
                     </CardContent>
                   </Card>
                   <Card>
@@ -1439,7 +1439,7 @@ const MyClasses = () => {
                     <CardContent className="p-4 text-center">
                       <p className="text-xs text-muted-foreground font-medium">Vắng không phép</p>
                       <p className="text-2xl font-bold text-destructive mt-1">{absentCount}</p>
-                      <p className="text-[11px] text-muted-foreground mt-1">Cần liên hệ xếp học bù</p>
+                      <p className="text-[11px] text-muted-foreground mt-1">{makeup.owed > 0 ? `Còn ${makeup.owed} buổi cần học bù` : 'Không còn buổi cần học bù'}</p>
                     </CardContent>
                   </Card>
                 </div>
@@ -1460,7 +1460,7 @@ const MyClasses = () => {
                     ) : (
                       <div className="space-y-2">
                         {sessions.map((sess, idx) => {
-                          const att = studentAttendance.find(a => a.session_date === sess.session_date || a.session_id === sess.id);
+                          const att = attendanceOf(sess, studentAttendance);
                           const status = att?.status || 'unmarked';
 
                           const getBadge = () => {
@@ -1493,8 +1493,9 @@ const MyClasses = () => {
                                 </div>
                               </div>
                               <div className="flex items-center gap-2">
-                                {getBadge()}
-                                {status === 'unmarked' && (
+                                {isMakeup(sess) && <Badge className="bg-purple-500/15 text-purple-700 dark:text-purple-300 border-purple-300">Học bù</Badge>}
+                                {sess.status === 'cancelled' ? <Badge variant="outline" className="text-muted-foreground">Đã huỷ</Badge> : getBadge()}
+                                {status === 'unmarked' && sess.status !== 'cancelled' && sess.session_date >= todayStr() && (
                                   <Button
                                     size="sm"
                                     variant="outline"

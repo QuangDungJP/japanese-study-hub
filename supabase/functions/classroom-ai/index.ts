@@ -165,7 +165,8 @@ Deno.serve(async (req) => {
       const mix = `Trộn các loại câu: đa số multiple_choice, thêm 1-2 câu true_false và 1 câu short_answer. Đáp án đúng phải đa dạng vị trí, không luôn là A.`;
 
       if (action === 'exam_questions') {
-        const prompt = `Tạo ${count} câu hỏi kiểm tra cho đề "${title}" (${examType}, trình độ ${level}).\n${mix}\n${questionSchema}\nTrả JSON: { "questions": [ ... ] }`;
+        const source = String(body.source || '').slice(0, 6000);
+        const prompt = `${source ? `Chỉ ra câu hỏi multiple_choice dựa trên tài liệu sau:\n"""${source}"""\n` : ''}Tạo ${count} câu hỏi kiểm tra cho đề "${title}" (${examType}, trình độ ${level}).\n${mix}\n${questionSchema}\nTrả JSON: { "questions": [ ... ] }`;
         return json(await callAI(key, sys, prompt));
       }
 

@@ -907,7 +907,7 @@ const ExamRunner = () => {
         {/* Per-question review */}
         {canReview && qs.filter((q: any) => !isSystemConfigQuestion(q)).map((rawDisplayQ: any, i: number) => {
           const origIdx = rawDisplayQ.origIdx ?? i;
-          const q = (exam.questions && exam.questions[origIdx]) ? exam.questions[origIdx] : rawDisplayQ;
+          const q = exam.questions?.filter((x: any) => !isSystemConfigQuestion(x))[origIdx] ?? rawDisplayQ;
           const isPassage = !!(q.is_passage && Array.isArray(q.sub_questions) && q.sub_questions.length > 0);
           const studentAns = extractRegularAnswer(result.submittedAnswers, origIdx, q);
           const type = qType(q);

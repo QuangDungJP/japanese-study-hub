@@ -198,7 +198,7 @@ const AttendanceManager = ({ initialStatusFilter = 'all' }: AttendanceManagerPro
       // Fetch existing attendance for this session or date
       let query = supabase.from('attendance').select('*').eq('class_id', selectedClass);
       if (selectedSessionId) {
-        query = query.or(`session_id.eq.${selectedSessionId},session_date.eq.${selectedDate}`);
+        query = query.or(`session_id.eq.${selectedSessionId},and(session_id.is.null,session_date.eq.${selectedDate})`);
       } else {
         query = query.eq('session_date', selectedDate);
       }
@@ -254,13 +254,14 @@ const AttendanceManager = ({ initialStatusFilter = 'all' }: AttendanceManagerPro
               ? new Date().toISOString() 
               : null;
           }
-          await supabase
+          const { error } = await supabase
             .from('attendance')
             .update(updateData)
             .eq('id', record.existing_id);
+          if (error) throw error;
         } else {
           // Insert new
-          await supabase
+          const { error } = await supabase
             .from('attendance')
             .insert({
               class_id: selectedClass,
@@ -274,6 +275,7 @@ const AttendanceManager = ({ initialStatusFilter = 'all' }: AttendanceManagerPro
                 ? new Date().toISOString()
                 : null
             });
+          if (error) throw error;
         }
 
         // Auto-award XP & update streak for attending students

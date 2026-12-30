@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { gradeAndSerializeExam, gradeJlptExam } from '../src/lib/examGradingUtils.ts';
+import { gradeAndSerializeExam, gradeJlptExam, pairAnswers } from '../src/lib/examGradingUtils.ts';
 
 test('config rows are neither graded nor counted, and a blank answer is simply wrong', () => {
   const mc = (correct_index: number) => ({ type: 'multiple_choice', options: ['x', 'y'], correct_index, points: 5 });
@@ -24,4 +24,11 @@ test('an N5 mock whose category is "written" uses the N4/N5 scale', () => {
   assert.equal(g.breakdown.knowledge.score, 60);
   assert.equal(g.totalScore, 120);
   assert.deepEqual(g.answersArr, [0, null, 0]);
+});
+
+test('review screens pair each answer with its own question', () => {
+  const mc = (text: string, correct_index: number) => ({ type: 'multiple_choice', text, options: ['a', 'b', 'c'], correct_index });
+  const questions = [{ type: 'system_config' }, mc('1', 1), { is_passage: true, text: 'P', sub_questions: [mc('2.1', 0), mc('2.2', 2)] }, mc('3', 2)];
+  const rows = pairAnswers(questions, [1, [0, null], 2]);
+  assert.deepEqual(rows.map((r) => [r.label, r.q.text, r.correct]), [['1', '1', true], ['2.1', '2.1', true], ['2.2', '2.2', false], ['3', '3', true]]);
 });

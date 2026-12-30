@@ -23,12 +23,7 @@ import StudentSubmissionAnalysisModal, { StudentSubmissionAnalysisData } from '@
 import FormattedText from '@/components/shared/FormattedText';
 import { sendGradingNotification } from '@/lib/emailService';
 import { useNavigate } from 'react-router-dom';
-import {
-  buildQuestionBreakdown,
-  gradeAndSerializeExam,
-  computeExamScore,
-  resolveAttemptScoreDisplay,
-} from '@/lib/examGradingUtils';
+import { buildQuestionBreakdown, computeExamScore, deserializeSavedAnswers, formatCorrectItemAnswer, formatItemAnswer, gradeAndSerializeExam, gradeJlptExam, isAnswerProvided, isHandGraded, pairAnswers, resolveAttemptScoreDisplay } from '@/lib/examGradingUtils';
 
 export interface Submission {
   id: string;
@@ -119,10 +114,10 @@ function formatDuration(seconds: number | null, startedAt?: string, submittedAt?
 
 // Helper to calculate correct/incorrect counts
 function getQuestionStats(questions: any[] = [], answers: any = []) {
-  const breakdown = buildQuestionBreakdown(questions, answers);
-  const total = breakdown.length;
-  const correct = breakdown.filter((b) => b.is_correct).length;
-  const incorrect = breakdown.filter((b) => !b.is_correct && !b.is_unanswered).length;
+  const items = pairAnswers(questions, answers);
+  const total = items.length;
+  const correct = items.filter((x) => x.correct).length;
+  const incorrect = items.filter((x) => !x.correct && !isHandGraded(x.q) && isAnswerProvided(x.answer)).length;
   return { correct, incorrect, total };
 }
 
@@ -506,7 +501,9 @@ const TeacherSubmissions = () => {
     const questions = selectedExamAttempt.exam.questions || [];
     const answers = selectedExamAttempt.answers || [];
     const graded = gradeAndSerializeExam(questions, answers);
-    const calc = computeExamScore(graded.earnedPoints, graded.totalPoints, selectedExamAttempt.exam);
+    const calc = selectedExamAttempt.exam.exam_type === 'jlpt_mock'
+      ? { score: gradeJlptExam(selectedExamAttempt.exam, deserializeSavedAnswers(answers, questions)).totalScore, total: selectedExamAttempt.exam.max_score || 180 }
+      : computeExamScore(graded.earnedPoints, graded.totalPoints, selectedExamAttempt.exam);
 
     setExamScore(calc.score.toString());
     toast({
@@ -517,6 +514,7 @@ const TeacherSubmissions = () => {
 
   const handleGradeExamAttempt = async () => {
     if (!selectedExamAttempt) return;
+    if (!Number.isFinite(parseInt(examScore))) return toast({ title: 'Vui lòng nhập điểm hợp lệ', variant: 'destructive' });
     setExamGrading(true);
     try {
       const numScore = parseInt(examScore);
@@ -1079,19 +1077,18 @@ const TeacherSubmissions = () => {
                   <div className="space-y-3">
                     <h4 className="font-extrabold text-sm flex items-center gap-2">
                       <FileText className="w-4 h-4 text-purple-600" />
-                      Chi tiết từng câu hỏi ({selectedExamAttempt.exam.questions.length} câu)
+                      Chi tiết từng câu hỏi ({stats.total} câu)
                     </h4>
                     <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
-                      {selectedExamAttempt.exam.questions.map((q: any, i: number) => {
-                        const ans = selectedExamAttempt.answers?.[i];
-                        const correctAns = q.correct_answer ?? q.answer ?? q.correctAnswer;
-                        const isCorrect = ans !== undefined && String(ans).trim().toLowerCase() === String(correctAns).trim().toLowerCase();
+                      {pairAnswers(selectedExamAttempt.exam.questions, selectedExamAttempt.answers).map(({ q, answer, label, passage, correct: isCorrect }) => {
+                        const byHand = isHandGraded(q);
 
                         return (
-                          <div key={i} className={`p-3 rounded-xl border text-xs space-y-1.5 ${isCorrect ? 'bg-emerald-500/5 border-emerald-300' : 'bg-rose-500/5 border-rose-300'}`}>
+                          <div key={label} className={`p-3 rounded-xl border text-xs space-y-1.5 ${byHand ? 'bg-amber-500/5 border-amber-300' : isCorrect ? 'bg-emerald-500/5 border-emerald-300' : 'bg-rose-500/5 border-rose-300'}`}>
+                            {passage && <div className="p-2 rounded-lg bg-muted whitespace-pre-wrap"><FormattedText text={passage} /></div>}
                             <div className="flex items-start justify-between gap-2 font-bold">
                               <span className="flex-1">
-                                Câu {i + 1}: <FormattedText text={q.text || q.question} />
+                                Câu {label}: <FormattedText text={q.text || q.question_text || q.question || ''} />
                                 {q.image_url && (
                                   <div className="mt-2 max-w-[200px] rounded-xl overflow-hidden border bg-black/5">
                                     <img src={q.image_url} alt="Ảnh minh họa" className="w-full h-auto object-contain" />
@@ -1103,15 +1100,17 @@ const TeacherSubmissions = () => {
                                   </div>
                                 )}
                               </span>
-                              {isCorrect ? (
-                                <Badge className="bg-emerald-500 text-white font-bold text-[10px]">Chính xác (+{q.points || 10}đ)</Badge>
+                              {byHand ? (
+                                <Badge className="bg-amber-500 text-white font-bold text-[10px]">Giáo viên chấm</Badge>
+                              ) : isCorrect ? (
+                                <Badge className="bg-emerald-500 text-white font-bold text-[10px]">Chính xác</Badge>
                               ) : (
                                 <Badge variant="destructive" className="font-bold text-[10px]">Chưa đúng</Badge>
                               )}
                             </div>
                             <div className="grid sm:grid-cols-2 gap-2 pt-1 border-t border-dashed">
-                              <p className="text-muted-foreground">Học viên chọn: <span className="font-extrabold text-foreground whitespace-pre-wrap">{ans !== undefined && ans !== null && ans !== '' ? String(ans) : '(Bỏ trống)'}</span></p>
-                              <p className="text-muted-foreground">Đáp án đúng: <span className="font-extrabold text-emerald-600 whitespace-pre-wrap">{correctAns !== undefined ? String(correctAns) : 'N/A'}</span></p>
+                              <p className="text-muted-foreground">Học viên chọn: <span className="font-extrabold text-foreground whitespace-pre-wrap">{formatItemAnswer(q, answer, '(Bỏ trống)')}</span></p>
+                              <p className="text-muted-foreground">Đáp án đúng: <span className="font-extrabold text-emerald-600 whitespace-pre-wrap">{formatCorrectItemAnswer(q)}</span></p>
                             </div>
                           </div>
                         );

@@ -732,6 +732,26 @@ export function deserializeSavedAnswers(
   return map;
 }
 
+const HAND_GRADED = ["essay", "speaking", "roleplay", "audio_record"];
+export const isHandGraded = (q: any) => HAND_GRADED.includes(q?.type);
+
+/**
+ * Pairs each question with its own answer for review screens: config rows skipped, passages expanded.
+ * Always use this instead of `questions[i]` with `answers[i]`, which drift apart on both.
+ */
+export function pairAnswers(questions: any[] = [], answers: any): { q: any; answer: any; label: string; passage?: string; correct: boolean }[] {
+  return (questions || [])
+    .filter((q) => !isSystemConfigQuestion(q))
+    .flatMap((q: any, i: number) =>
+      q.is_passage && q.sub_questions?.length
+        ? q.sub_questions.map((sq: any, s: number) => {
+            const answer = extractSubQuestionAnswer(answers, i, q, s, sq);
+            return { q: sq, answer, label: `${i + 1}.${s + 1}`, passage: s === 0 ? q.text : undefined, correct: gradeSingleItem(sq, answer) };
+          })
+        : [{ q, answer: extractRegularAnswer(answers, i, q), label: `${i + 1}`, correct: gradeSingleItem(q, extractRegularAnswer(answers, i, q)) }]
+    );
+}
+
 /**
  * Build the flat list of `GradedBreakdownItem` for `StudentSubmissionAnalysisModal`
  * (used in TeacherClasses, MyClasses, and TeacherSubmissions).
